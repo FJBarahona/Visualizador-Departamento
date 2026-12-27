@@ -52,7 +52,7 @@ def tablillas(n, filas, por, base, rojo, var, junta, seed, off=(0, .5, .25, .75,
 def laminado(n=2592, filas=12, seed=5):
     """piso de tablas de tres tiras (6.4 x 38.4 cm cada tira): 2.304 m; unas tiras casi negras y otras marrones, y ranura entre tablas"""
     r_ = np.random.default_rng(seed); alb = np.zeros((n, n, 3)); h = np.ones((n, n)); hf = n//filas//3; L = n//6; T = n//2
-    pal = [((.150, .116, .106), .30), ((.292, .194, .158), .48), ((.352, .238, .190), .22)]; w = np.cumsum([q[1] for q in pal]); ult = {}
+    pal = [((.150, .116, .106), .30), ((.294, .186, .152), .48), ((.354, .228, .183), .22)]; w = np.cumsum([q[1] for q in pal]); ult = {}
     for f in range(filas):
         o = int(r_.integers(0, 12)*n/24+(f % 2)*n/9)
         for c in range(2):
@@ -74,7 +74,7 @@ def laminado(n=2592, filas=12, seed=5):
     return np.clip(alb, 0, 1), h
 a, h = laminado(); save(a, 'laminado', 85)
 h = np.asarray(Image.fromarray((h*200).astype('uint8')).resize((1296, 1296), Image.BOX)).astype(float)/200; normal(h, 'laminado_n', .7)
-a, h = tablillas(512, 14, 3, (.415, .200, .170), (.525, .272, .232), .10, .84, 8); a[:, :3] = (.74, .60, .54); save(a, 'tina', 88)
+a, h = tablillas(512, 14, 3, (.415, .204, .196), (.525, .276, .268), .10, .84, 8); a[:, :3] = (.74, .60, .54); save(a, 'tina', 88)
 
 # ---------- porcelanatos y mayolicas ----------
 def tiles(n, nx, ny, base, grout, g, name, mott, seed, veins=0, nk=0, sp=0, q=88):
