@@ -74,13 +74,15 @@ def afuera():
     return C_CALLE, C_OESTE
 def tapado(o, W):
     """texeles del casco que quedan dentro de otro muro: nunca se ven, y si se dejan manchan la esquina con una raya"""
-    import pickle; xs, ys, zs, V = pickle.load(open(f'{H}/sol.pkl', 'rb')); xs, ys, zs = map(np.asarray, (xs, ys, zs)); me = o.data; me.calc_loop_triangles(); uv = me.uv_layers['lm'].data; T = np.zeros((W, W), bool)
+    import pickle; sys.path.insert(0, H); from casco import FU, VF, T1; xs, ys, zs, V = pickle.load(open(f'{H}/sol.pkl', 'rb')); xs, ys, zs = map(np.asarray, (xs, ys, zs)); me = o.data; me.calc_loop_triangles(); uv = me.uv_layers['lm'].data; T = np.zeros((W, W), bool)
     for t in me.loop_triangles:
         a, b, c_ = [np.array(uv[l].uv)*W-.5 for l in t.loops]; x0, y0 = np.floor(np.minimum(np.minimum(a, b), c_)).astype(int); x1, y1 = np.ceil(np.maximum(np.maximum(a, b), c_)).astype(int); D = (b[0]-a[0])*(c_[1]-a[1])-(c_[0]-a[0])*(b[1]-a[1])
         if abs(D) < 1e-9: continue
         X, Y = np.meshgrid(np.arange(max(x0, 0), min(x1, W-1)+1), np.arange(max(y0, 0), min(y1, W-1)+1)); u = ((X-a[0])*(c_[1]-a[1])-(c_[0]-a[0])*(Y-a[1]))/D; v = ((b[0]-a[0])*(Y-a[1])-(X-a[0])*(b[1]-a[1]))/D; q = (u > -.02) & (v > -.02) & (u+v < 1.02)
         P = [np.array(me.vertices[i].co) for i in t.vertices]; Q = P[0]+u[q][:, None]*(P[1]-P[0])+v[q][:, None]*(P[2]-P[0])+np.array(t.normal)*.012; I = [np.searchsorted(k, w)-1 for k, w in ((xs, Q[:, 0]), (ys, -Q[:, 1]), (zs, Q[:, 2]))]
-        ok = np.logical_and.reduce([(i >= 0) & (i < n) for i, n in zip(I, V.shape)]); d = np.zeros(len(Q), bool); d[ok] = V[I[0][ok], I[1][ok], I[2][ok]]; T[Y[q], X[q]] = d
+        ok = np.logical_and.reduce([(i >= 0) & (i < n) for i, n in zip(I, V.shape)]); d = np.zeros(len(Q), bool); d[ok] = V[I[0][ok], I[1][ok], I[2][ok]]
+        U, D_ = FU(Q[:, 0], -Q[:, 1]); d |= (D_ < -.002) & (D_ > -.247) & (Q[:, 2] < T1) & ~np.logical_or.reduce([(U > a_) & (U < b_) & (Q[:, 2] > c0) & (Q[:, 2] < c1) for a_, b_, c0, c1 in VF]) if o.name == 'shell0' else False   # dentro de la fachada inclinada
+        T[Y[q], X[q]] = d
     return T
 if cmd == 'bake':
     g, W, spp = sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); o = bpy.data.objects[g]; im = bpy.data.images.new('lm', W, W, float_buffer=True, alpha=True); im.generated_color = (0, 0, 0, 0)
@@ -91,7 +93,7 @@ if cmd == 'bake':
     if g == 'calle': afuera(); c.max_bounces = 4
     bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}|({'COLOR'} if g == 'calle' else set()), margin=0, use_clear=True, uv_layer='lm')
     a = np.empty(W*W*4, np.float32); im.pixels.foreach_get(a)
-    if g.startswith('shell'): h_ = tapado(o, W); a.reshape(W, W, 4)[h_] = 0; print('tapado', round(h_.mean(), 3))
+    if g.startswith('shell'): h_ = tapado(o, W); a.reshape(W, W, 4)[h_] = (0, 0, 0, 1); print('tapado', round(h_.mean(), 3))
     np.save(f'{B}/{g}{"m" if AMO and g not in MOB else ""}.npy', a.reshape(W, W, 4)); a = a.reshape(-1, 4); k = a[:, 3] > .5
     print('BAKE', g, round(time.time()-t0), 's cubierto', round(k.mean(), 2), 'p50/99/99.9', np.percentile(a[k, :3].max(1), (50, 99, 99.9)).round(2))
 if cmd in ('sondas', 'fondo', 'vista', 'oeste'):

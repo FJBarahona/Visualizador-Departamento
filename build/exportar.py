@@ -1,5 +1,5 @@
 # escena_uv.blend -> web/modelo.json + web/plano.json
-import bpy, json, os, sys, pickle, math
+import bpy, bmesh, json, os, sys, pickle, math
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 H = os.path.dirname(os.path.abspath(__file__)); W = f'{H}/../web'; MATS = json.load(open(f'{H}/materiales.json')); base = json.load(open(f'{H}/base.json')); ROOMS = base['rooms']
@@ -10,10 +10,21 @@ def guarda(n): global blob; json.dump({'nota': 'Geometria del departamento: vert
 def put(a):
     while len(blob) % 4: blob.append(0)
     o = len(blob); blob.extend(a.tobytes()); return o
+def cose(me):
+    """parte los bordes donde otro muro apoya un vertice (union en T): si no, la tarjeta grafica deja rayitas de un pixel"""
+    bm = bmesh.new(); bm.from_mesh(me); P = np.array([v.co for v in bm.verts]); n = 0
+    for e in list(bm.edges):
+        a, b = e.verts; A = np.array(a.co); d = np.array(b.co)-A; l = np.linalg.norm(d)
+        if l < .02: continue
+        t = (P-A)@d/l**2; q = (t*l > 2e-3) & (t*l < l-2e-3); q[q] = np.linalg.norm(P[q]-A-t[q][:, None]*d, axis=1) < 2e-4; T = sorted({round(float(v)*l, 4) for v in t[q]}); s0 = 0; v0 = a; ed = e
+        for s in T: ed2, nv = bmesh.utils.edge_split(ed, v0, (s-s0)/(l-s0)); ed = next(x for x in nv.link_edges if x.other_vert(nv) is b); v0 = nv; s0 = s; n += 1
+    bm.to_mesh(me); bm.free(); return n
 for g in FIJO+MUEB:
     if g == MUEB[0]: guarda('modelo')
     if g not in bpy.data.objects: continue
-    me = bpy.data.objects[g].data; me.calc_loop_triangles(); n = len(me.loop_triangles); L = np.empty(n*3, np.int32); me.loop_triangles.foreach_get('loops', L); P = np.empty(n, np.int32); me.loop_triangles.foreach_get('polygon_index', P)
+    me = bpy.data.objects[g].data
+    if g.startswith('shell'): print(g, 'uniones', cose(me))
+    me.calc_loop_triangles(); n = len(me.loop_triangles); L = np.empty(n*3, np.int32); me.loop_triangles.foreach_get('loops', L); P = np.empty(n, np.int32); me.loop_triangles.foreach_get('polygon_index', P)
     nl = len(me.loops); vi = np.empty(nl, np.int32); me.loops.foreach_get('vertex_index', vi); co = np.empty(len(me.vertices)*3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
     no = np.empty(nl*3, np.float32); me.corner_normals.foreach_get('vector', no); no = no.reshape(-1, 3)
     def uv(k):

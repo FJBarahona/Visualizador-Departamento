@@ -11,10 +11,11 @@ def fill(a, k, n=14):
     return a, k
 def caja(x, r):
     x = np.pad(x.astype(np.float32), ((r+1, r), (r+1, r))).cumsum(0).cumsum(1); n = 2*r+1; return x[n:, n:]-x[:-n, n:]-x[n:, :-n]+x[:-n, :-n]
-def visible(a):
+def visible(a, casco=False):
     """texeles utiles: descarta lo tapado por otras piezas (negro) y su borde a medio tapar, que si no mancha las juntas con lineas oscuras"""
     v = a[..., 3] > .5; m = a[..., :3].max(2); n = v & (m <= 1e-4); nucleo = n & (caja(v & ~n, 1) < .5); luz = caja(m*v, 2)/np.maximum(caja(v, 2), 1)
-    t = n & ((caja(nucleo, 1) > .5) | (luz > .05)); u = v & ~t; ref = caja(m*u, 3)/np.maximum(caja(u, 3), 1)
+    t = n & ((caja(nucleo, 1) > .5) | (luz > (.004 if casco else .05))); u = v & ~t; ref = caja(m*u, 3)/np.maximum(caja(u, 3), 1)
+    if casco: return u & ~((caja(t, 1) > .5) | (caja(t, 2) > .5) & (m < .8*ref))   # en el casco, lo que toca una zona tapada se rehace entero desde lo visible
     return u & ~((caja(t, 1) > .5) & (m < .62*ref))
 def denoise(a):
     h, w = a.shape[:2]; s = bpy.data.scenes.new('d'); im = bpy.data.images.new('i', w, h, float_buffer=True, alpha=True); im.colorspace_settings.name = 'Linear Rec.709'
@@ -58,6 +59,18 @@ def delgadas(a, k, lado=7, r=18):
         for q in ((d, 0), (0, d)) if d else ((0, 0),):
             w = (np.roll(I, q, (0, 1)) == I)*np.roll(p, q, (0, 1))*math.exp(-d*d/(2*(r*.5)**2)); S += np.roll(a, q, (0, 1))*w[..., None]; W += w
     return np.where(es[..., None], S/np.maximum(W, 1e-6)[..., None], a).astype(np.float32)
+def bordes(a, k, d=6, r=14, s=.3):
+    """junto a los encuentros de paredes, techo y vigas la luz cae rapido y el ruido deja ondas: alli se promedia solo a lo largo del encuentro"""
+    I = islas(k)
+    for eje in (0, 1):
+        cerca = np.zeros(k.shape, bool)
+        for q in range(1, d+1):
+            for sg in (q, -q): cerca |= np.roll(I, sg, eje) != I
+        cerca &= k; o = 1-eje; l = np.log(np.maximum(a.mean(2), 1e-3)); S = np.zeros_like(a); W = np.zeros(k.shape, np.float32)
+        for q in range(-r, r+1):
+            w = (np.roll(I, q, o) == I)*np.exp(-((np.roll(l, q, o)-l)/s)**2/2).astype(np.float32)*math.exp(-q*q/(2*(r*.5)**2)); S += np.roll(a, q, o)*w[..., None]; W += w
+        a = np.where(cerca[..., None], S/np.maximum(W, 1e-6)[..., None], a).astype(np.float32)
+    return a
 def ruido_azul(n=256, seed=0):
     """trama para el tramado: sin grumos, el filtro del visor la borra"""
     r = np.random.default_rng(seed).random((n, n)); f = np.hypot(np.fft.fftfreq(n)[:, None], np.fft.fftfreq(n)[None]); h = np.clip(f/.35, 0, 1)**2
@@ -77,8 +90,11 @@ for g in sys.argv[1:]:
             for _ in range(2): e = np.pad(d, 1, 'edge'); d = (e[1:-1, 1:-1]*2+e[:-2, 1:-1]+e[2:, 1:-1]+e[1:-1, :-2]+e[1:-1, 2:])/6
             v = np.round(np.sqrt(np.clip(4*d, 0, 1))*255).astype(np.uint8); Image.fromarray(np.repeat(v[::-1, :, None], 3, 2)).save(f'{OUT}/{g}_d.webp', lossless=True, method=6); print(g, 'cerca', round(1/d.max(), 1), 'm')
         continue
-    a = np.load(f'{B}/{g}.npy'); k = visible(a); a, _ = fill(a[..., :3], k, 8); b = denoise(a); assert abs(b.mean()-a.mean()) < .1*a.mean()+.01, (b.mean(), a.mean())
+    a = np.load(f'{B}/{g}.npy'); k = visible(a, g.startswith('shell')); a = a[..., :3]*k[..., None]; n = caja(k, 3); a = np.where(k[..., None] | (n < 1)[..., None], a, np.dstack([caja(a[..., c], 3)/np.maximum(n, 1) for c in range(3)])).astype(np.float32); a, _ = fill(a, k | (n > 0), 5); b = denoise(a); assert abs(b.mean()-a.mean()) < .1*a.mean()+.01, (b.mean(), a.mean())
     if g == 'calle': b, _ = fill(b*k[..., None], k, 12); cod(b, f'{OUT}/calle.webp', 84, 8.0); print(g, 'ok', b[k].mean(0).round(3), os.path.getsize(f'{OUT}/calle.webp')//1024, 'KB'); continue
-    b = alisa(b, k) if g.startswith('shell') else alisa(b, k, 4, .08); b = delgadas(b, k)
+    b = alisa(b, k, 8, .15) if g.startswith('shell') else alisa(b, k, 4, .08)
+    if g.startswith('shell'): b = bordes(b, k)
+    else: w = np.clip((.30-b.mean(2))/.18, 0, 1)[..., None]; b = b*(1-w)+alisa(b, k, 8, .6)*w   # en lo oscuro (repisas negras) el ruido se nota mucho mas
+    b = delgadas(b, k)
     b, z = fill(b*k[..., None], k, 6); b *= z[..., None]; cod(b, f'{OUT}/{g}.webp', 0 if g.startswith('shell') else 95); print(g, 'ok', b[k].mean(0).round(3), os.path.getsize(f'{OUT}/{g}.webp')//1024, 'KB')
 if os.path.exists(f'/tmp/den{os.getpid()}.exr'): os.remove(f'/tmp/den{os.getpid()}.exr')

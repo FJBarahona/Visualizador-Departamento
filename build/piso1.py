@@ -89,7 +89,7 @@ def escalera():
     # zocalo escalonado contra las paredes
     def banda(pasos, fin, eje, c0, c1, sg, u0, ini):
         U = [p[0] for p in pasos]+[fin]; z = [p[1] for p in pasos]; e = .10; P = [(U[0]-(e if ini else 0), SA if ini else z[0])]+([(U[0], SA)] if ini else [])
-        for i in range(len(z)): P += [(U[i], z[i]), (U[i+1], z[i])]
+        for i in range(len(z)): P += [(U[i]+(.010 if i else 0), z[i]), (U[i+1]+(.010 if i+1 < len(z) else 0), z[i])]   # la testa entra en la contrahuella, para que no asome
         P.append((fin, z[-1]+e))
         for i in range(len(z)-1, -1, -1):
             u = U[i]-(e if i or ini else 0); P.append((u, z[i]+e))
@@ -292,7 +292,7 @@ def patio():
     for zz in (z0, 3.3, z1-.02): boxp(x0, -.047, zz, x1, -.027, zz+.022, m, r, .001, group='furn0')
     # lavadero de ropa enchapado en ceramico rojizo
     zr = .38; X0, X1, Y0, YM, Y1 = .175, .685, .13, .50, 1.05; T = 'tina'; e = .045; bx = lambda *c: boxp(*c, T, r, .004)
-    bx(X0, YM, .02, X1, Y1, .065); bx(X0, Y1-e, .065, X1, Y1, zr); bx(X0, YM, .065, X1, YM+.03, .30); bx(X0, YM+.03, .065, X0+e, Y1-e, zr); bx(X1-e, YM+.03, .065, X1, Y1-e, zr)
+    bx(X0, YM, .02, X1, Y1, .065); bx(X0, Y1-e, .065, X1, Y1, zr); bx(X0, YM, .065, X1, YM+.03, .268); bx(X0, YM+.03, .065, X0+e, Y1-e, zr); bx(X1-e, YM+.03, .065, X1, Y1-e, zr)
     finish(extr([(YM+.03, .30), (YM+.03, .268), (Y0+.02, zr-.055), (Y0, zr-.04), (Y0, zr), (Y0+.03, zr)], 'x', X0, X1), 'l', T, r, smooth=False)
     for xx in (X0, X1-e): finish(extr([(YM+.03, .302), (YM+.03, zr), (Y0+.03, zr)], 'x', xx, xx+e), 'l', T, r, smooth=False)
     bx(X0, .27, .05, X1-.03, YM, .085); finish(lathe([(0, 0), (.022, 0), (.026, .010), (.020, .018), (0, .018)], 20, cap=False), 'l', 'negro', r, (.40, .56, .066))
