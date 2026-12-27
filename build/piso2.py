@@ -1,4 +1,4 @@
-# Segundo piso tal como se ve en las fotos: pasadizo, baño compartido, Dormitorio 1 y su baño. Dormitorio 2: solo la ventana (una foto). Dormitorio 3: provisional.
+# Segundo piso tal como se ve en las fotos: pasadizo, baño compartido, Dormitorio 1 con su baño y Dormitorio 2. Dormitorio 3: provisional.
 # Medidas sacadas de las fotos (error de 2 a 5 cm); lo que no aparece en ninguna foto sigue el plano.
 from piso1 import *
 U = P2; TT = 5.40; TELA = ('cortina3', 'cortina3', 'cortina4')
@@ -7,7 +7,10 @@ RUMBO = {180: (0, -1), 90: (1, 0), 0: (0, 1), -90: (-1, 0)}  # hacia donde mira 
 def negra(room, x, y, z, rot, w=.118, h=.074, tipo='toma'):
     """placa negra; z = centro"""
     g = G(room, (x, y, z), rot); g(rbox(w, .010, h, .003, 2, (0, -.005, -h/2)), 'vidrio_negro')
-    if tipo == 'toma':
+    if tipo == 'doble':   # dos teclas, placa vertical
+        g(rbox(w-.018, .003, h-.018, .002, 1, (0, -.0105, -h/2+.009)), 'negro'); g(rbox(w-.024, .002, .014, .001, 1, (0, -.0125, -.007)), 'gris')
+        for zz in (-.040, .010): g(rbox(w-.030, .006, .030, .002, 2, (0, -.0135, zz), ), 'vidrio_negro')
+    elif tipo == 'toma':
         for s in (-.026, .026): g(lathe([(.017, 0), (.016, .0015), (0, .0015)], 18, cap=False), 'negro', (s, -.010, 0), rx=90)
     else: g(rbox(.030 if w < .1 else .07, .004, .05, .001, 1, (0, -.011, -.025)), 'negro')
 
@@ -45,8 +48,8 @@ def reja_o(y0, y1, z0, z1, x=-.19):
 
 def cort(lado, a0, a1, c, zt, zv, zb, room, seed):
     """cortina gris; lado S u O como las ventanas; c = plano de la pared"""
-    if lado == 'S': cortina_r(-a1, -a0, zt, zv, zb, room, seed, lambda u, v: (-u, c-v), (0, -1), TELA)
-    else: cortina_r(a0, a1, zt, zv, zb, room, seed, lambda u, v: (c+v, u), (1, 0), TELA)
+    if lado == 'S': cortina_r(-a1, -a0, zt, zv, zb, room, seed, lambda u, v: (-u, c-v), (0, -1), TELA, .057, .10)
+    else: cortina_r(a0, a1, zt, zv, zb, room, seed, lambda u, v: (c+v, u), (1, 0), TELA, .057, .10)
 
 def riel(lado, a0, a1, c, z, room, d=.098):
     q = (a0, c-d-.012, z, a1, c-d+.012, z+.018) if lado == 'S' else (c+d-.012, a0, z, c+d+.012, a1, z+.018); boxp(*q, 'blanco', room, .002)
@@ -67,7 +70,7 @@ def tabla(w, t, H, hueco=None):
     for a, b in bd: bm.faces.new([P(*a, -1), P(*b, -1), P(*b, 1), P(*a, 1)])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return bm
 
-def puerta2(x0, y0, x1, y1, hinge, cerr, abre, ang, room, fuera, vidrio=True, h=2.15):
+def puerta2(x0, y0, x1, y1, hinge, cerr, abre, ang, room, fuera, vidrio=True, h=2.15, hz=(.265, 1.885)):
     """puerta del segundo piso: madera rojiza, tres varillas y franja de vidrio pavonado, chapa de perilla. fuera = (x,y) hacia el pasadizo"""
     m = 'caoba'; t = .045; hor = (x1-x0) > (y1-y0); z = U; e = .014
     if hor: J = [(x0, y0-e, x0+t, y1+e), (x1-t, y0-e, x1, y1+e)]; D = (x0, y0-e, x1, y1+e)
@@ -77,7 +80,7 @@ def puerta2(x0, y0, x1, y1, hinge, cerr, abre, ang, room, fuera, vidrio=True, h=
     w = ((x1-x0) if hor else (y1-y0))-2*t-.005; H = h-t-.010; c0 = math.radians(cerr); a = math.radians(cerr+(ang if abre > 0 else -ang)); L = (hinge[0], hinge[1], z+.006); R = -math.degrees(a)
     s = 1 if math.sin(c0)*fuera[0]-math.cos(c0)*fuera[1] > 0 else -1   # cara de la hoja que da al pasadizo
     mx = Matrix.Translation((w/2, 0, 0)); p = lambda bm, mm, at=(0, 0, 0), rx=0, **k: finish(bm, 'p', mm, room, L, R, mx=mx @ Matrix.Translation(at) @ Matrix.Rotation(math.radians(rx), 4, 'X'), **k)
-    hu = (-w/2+.130, -w/2+.312, .265, 1.885) if vidrio else None; p(tabla(w, .04, H, hu), m, smooth=False if vidrio else 'w', grain=2)
+    hu = (-w/2+.130, -w/2+.312, *hz) if vidrio else None; p(tabla(w, .04, H, hu), m, smooth=False if vidrio else 'w', grain=2)
     if vidrio:
         bm = bmesh.new(); bm.faces.new([bm.verts.new((x, 0, zz)) for x, zz in ((hu[0], hu[2]), (hu[1], hu[2]), (hu[1], hu[3]), (hu[0], hu[3]))]); p(bm, 'esm_int', smooth=False)
         for y in (-.0195, .0195):
@@ -88,22 +91,25 @@ def puerta2(x0, y0, x1, y1, hinge, cerr, abre, ang, room, fuera, vidrio=True, h=
     for zz in (.20, 1.02, 1.86): p(lathe([(0, 0), (.0065, 0), (.0065, .095), (0, .095)], 12, cap=False), 'laton', (-w/2-.003, -s*.022, zz))
 
 # ---------- closet abierto de melamina ----------
-def closet(room, loc, rot, w, d, xi, xd):
+CLO = dict(p=.105, t=2.165, cubos=(.52, .845, 1.18, 1.545, 1.86), izq=1.155, der=(1.785, .47), tubos=(2.09, 1.06, 1.695), y0=.095, zoc=True, mp='cedro')
+def closet(room, loc, rot, w, d, xi, xd, **o):
     """loc = centro del frente, en el piso; el fondo queda a +d. xi/xd: eje de los dos paneles verticales. z medidos en las fotos"""
-    g = G(room, loc, rot); m = 'melamina_w'; t = .018; y0 = .095; dp = d-y0; yc = y0+dp/2; b = lambda x0, x1, z0, z1, mm=m, ya=y0, yb=d, r=.0015, **k: g(rbox(x1-x0, yb-ya, z1-z0, r, 1, ((x0+x1)/2, (ya+yb)/2, z0)), mm, **k)
-    A, B_ = -w/2, w/2; zp = .105; zt = 2.165
-    b(A, B_, 0, zp-.004, 'cedro', .004, d, 0, grain=0, smooth=False); b(A, B_, zp-.004, zp, 'cedro', .0, d, 0, grain=0, smooth=False); g(tube([(A, .001, zp-.012), (B_, .001, zp-.012)], .010, 10), 'cedro'); b(A, B_, .0, .055, 'zocalo', -.010, .004, .002)
+    g = G(room, loc, rot); m = 'melamina_w'; o = {**CLO, **o}; t = .018; y0 = o['y0']; dp = d-y0; yc = y0+dp/2; b = lambda x0, x1, z0, z1, mm=m, ya=y0, yb=d, r=.0015, **k: g(rbox(x1-x0, yb-ya, z1-z0, r, 1, ((x0+x1)/2, (ya+yb)/2, z0)), mm, **k)
+    A, B_ = -w/2, w/2; zp = o['p']; zt = o['t']; zi = o['izq']; zd = o['der']; za = o['tubos']
+    b(A, B_, 0, zp-.004, 'cedro', .004, d, 0, grain=0, smooth=False); b(A, B_, zp-.004, zp, o['mp'], .0, d, 0, grain=0, smooth=False); g(tube([(A, .001, zp-.012), (B_, .001, zp-.012)], .010, 10), 'cedro')
+    if o['zoc']: b(A, B_, .0, .055, 'zocalo', -.010, .004, .002)
+    else: b(A, B_, 0, zp-.026, 'cedro', -.008, .005, .003, grain=0)   # moldura del mismo color
     for i in (1, 2): b(A+w*i/3-.0008, A+w*i/3+.0008, zp, zp+.0004, 'negro', .02, d, 0, smooth=False)
     b(A, B_, zt-t, zt)
     for x in (xi, xd): b(x-t/2, x+t/2, zp, zt-t, grain=2)
-    for z in (.52, .845, 1.18, 1.545, 1.86): b(xi+t/2, xd-t/2, z-t, z, r=.001)
-    for z in (1.155,): b(A, xi-t/2, z-t, z)
-    for z in (1.785, .47): b(xd+t/2, B_, z-t, z)
+    for z in o['cubos']: b(xi+t/2, xd-t/2, z-t, z, r=.001)
+    for z in (zi,): b(A, xi-t/2, z-t, z)
+    for z in zd: b(xd+t/2, B_, z-t, z)
     R = .013
-    for x0, x1, z in ((A, xi-t/2, 2.09), (A, xi-t/2, 1.06), (xd+t/2, B_, 1.695)):
+    for x0, x1, z in ((A, xi-t/2, za[0]), (A, xi-t/2, za[1]), (xd+t/2, B_, za[2])):
         g(tube([(x0+.004, y0+.31, z), (x1-.004, y0+.31, z)], R, 16), 'cromo')
         for x, k in ((x0, 1), (x1, -1)): g(lathe([(0, 0), (.024, 0), (.024, .004), (.017, .010), (.017, .014)], 20, cap=False), 'cromo', (x, y0+.31, z), ry=90*k)
-    for x, k, z in ((A, 1, zt-t), (A, 1, 1.155-t), (B_, -1, zt-t), (B_, -1, 1.785-t)): g(extr([(-y0-.05, z), (-d+.06, z), (-d+.06, z-.055), (-y0-.085, z-.055), (-y0-.05, z-.035)], 'x', x, x+k*t), m, smooth=False)
+    for x, k, z in ((A, 1, zt-t), (A, 1, zi-t), (B_, -1, zt-t), (B_, -1, zd[0]-t)): g(extr([(-y0-.05, z), (-d+.06, z), (-d+.06, z-.055), (-y0-.085, z-.055), (-y0-.05, z-.035)], 'x', x, x+k*t), m, smooth=False)
 
 # ---------- aparatos de baño ----------
 def wc(room, x, y, rot, m='loza'):
@@ -176,9 +182,13 @@ def dorm1():
     LUZ.append((2.4, 3.2, TT-.02, 70, .3))
 
 def dorm2():
-    """provisional: ventana, cortinas y viga de la unica foto; closet como el del Dormitorio 1"""
-    r = 'dorm2'; vent('S', 5.62, 7.72, 3.79, TT, 6.135, (6.352, 7.069), 5.02, room=r); riel('S', 5.45, 7.78, 6.04, 5.350, r); cort('S', 7.42, 7.765, 6.04, 5.365, 4.98, 3.02, r, 15); cort('S', 5.48, 5.92, 6.04, 5.365, 4.98, 3.02, r, 16)
-    negra(r, 7.79, 5.82, 3.16, -90); closet(r, (7.1495, 3.045, U), 0, 1.281, .598, -.15, .15); col(6.509, 2.447, 7.79, 3.02, U, TT); LUZ.append((6.5, 4.0, TT-.02, 70, .3))
+    """medido en cinco fotos: la pared oeste entra 4 cm despues de la columna; closet como el del Dormitorio 1, un poco mas ancho y bajo"""
+    r = 'dorm2'; O1, O2, E = 5.372, 5.41, 7.985
+    vent('S', 5.62, 7.76, 3.77, TT, 6.135, (6.455, 7.197), 5.0, room=r); riel('S', 5.52, E-.01, 6.04, 5.350, r); cort('S', 7.535, 7.94, 6.04, 5.365, 4.98, 3.05, r, 15); cort('S', 5.53, 5.95, 6.04, 5.365, 4.98, 3.03, r, 16)
+    q = [(5.555, 5.945, 5.345), (5.545, 5.932, 4.75), (5.578, 5.925, 4.16), (5.566, 5.925, 4.105), (5.548, 5.925, 4.092), (5.530, 5.925, 4.105), (5.520, 5.925, 4.16), (5.535, 5.932, 4.75), (5.543, 5.945, 5.345)]; finish(tube([(x, -y, z) for x, y, z in q], .0016, 6), 'x', 'blanco', r)   # cordon de la cortina
+    negra(r, E, 5.81, 3.25, -90); negra(r, E, 3.85, 3.26, -90); negra(r, O1, 4.11, 3.23, 90); negra(r, 6.372, 3.045, 4.213, 0, .066, .118, 'doble'); placa(r, O2, 5.0, 4.79, 90, 'ciega', .075, .118)
+    closet(r, (7.214, 3.07, U), 0, 1.542, .66, -.146, .178, p=.066, t=2.135, cubos=(.523, .847, 1.171, 1.489, 1.799), izq=1.084, der=(1.751, .425), tubos=(2.033, .996, 1.656), y0=.05, zoc=False, mp='cedro2')
+    col(6.443, 2.41, E, 3.07, U, TT); LUZ.append((6.6, 4.0, TT-.02, 70, .3))
 
 def dorm3():
     """provisional hasta tener sus fotos"""
@@ -197,6 +207,6 @@ def pasadizo():
 def segundo_piso():
     p = puerta2
     p(5.112, .149, 5.26, .849, (5.135, .196), 90, 1, 82, 'bano2', (1, 0), False); p(5.112, 1.996, 5.26, 2.898, (5.135, 2.043), 90, 1, 80, 'dorm1', (1, 0)); p(4.412, 3.848, 5.112, 3.995, (5.065, 3.972), 180, -1, 82, 'bano3', (0, -1), False)
-    p(5.375, 2.898, 6.32, 3.045, (5.422, 3.022), 0, 1, 80, 'dorm2', (0, -1)); p(6.32, 1.398, 6.509, 2.30, (6.486, 1.445), 90, -1, 80, 'dorm3', (-1, 0))
+    p(5.38, 2.898, 6.30, 3.045, (5.427, 3.022), 0, 1, 84, 'dorm2', (0, -1), hz=(.215, 1.885)); p(6.32, 1.398, 6.509, 2.30, (6.486, 1.445), 90, -1, 80, 'dorm3', (-1, 0))
     bano2(); bano3(); dorm1(); dorm2(); dorm3(); pasadizo()
     ventana(1.352, 1.60, (-.01, .825), 3.8, 90, 'patio')

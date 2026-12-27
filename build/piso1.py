@@ -136,12 +136,12 @@ def reja(u0, u1, z0, z1, paso=.2):
     for i in range(n): u = u0+d*(i+.5); fb(u-.019, u+.019, -.325, -.290, z0-.10, z1+.10, 'reja', 0, 'exterior', group='fuera')
     for z in (z0-.12, z1+.08): fb(u0-.05, u1+.05, -.33, -.285, z, z+.04, 'reja', 0, 'exterior', group='fuera')
 
-def cortina_r(u0, u1, zt, zv, zb, room, seed, FP=FP, NV=NV, tela=('cortina1', 'cortina2', 'cortina2')):
+def cortina_r(u0, u1, zt, zv, zb, room, seed, FP=FP, NV=NV, tela=('cortina1', 'cortina2', 'cortina2'), L=.088, pin=0):
     """cortina gris con cenefa, flecos y banda oscura abajo, como la de las fotos"""
-    r = random.Random(seed); ph = [r.random()*6.28 for _ in range(4)]; w = u1-u0; n = max(24, int(w/.0085)); L = .088
+    r = random.Random(seed); ph = [r.random()*6.28 for _ in range(4)]; w = u1-u0; n = max(24, int(w/min(.0085, L/8.5))); ka = 1 if L > .08 else .74; uc = (u0+u1)/2
     def pt(t, z, dv=0, amp=1):
-        s = (zt-z)/(zt-zb); a = (.020+.016*min(1, s*3))*amp; q = t*w*2*math.pi/L+ph[0]+.5*math.sin(t*5+ph[1]); v = .108+a*math.sin(q)+a*.35*math.sin(q*.5+ph[2])+.006*math.sin(s*5+t*8+ph[3])+dv
-        x = u0+w*t+.006*math.sin(s*4+t*11); p = FP(x, v); return (p[0], -p[1], z)
+        s = (zt-z)/(zt-zb); a = (.020+.016*min(1, s*3))*amp*ka; q = t*w*2*math.pi/L+ph[0]+.5*math.sin(t*5+ph[1]); v = .108+a*math.sin(q)+a*.35*math.sin(q*.5+ph[2])+.006*math.sin(s*5+t*8+ph[3])+dv
+        x = u0+w*t+.006*math.sin(s*4+t*11)+(.10*L*math.sin(2*q) if ka < 1 else 0); x = uc+(x-uc)*(1-pin*math.exp(-(zt-z)/.13)); p = FP(x, v); return (p[0], -p[1], z)
     def hoja(z0, z1, k, m, dv=0, amp=1):
         bm = bmesh.new(); prev = None
         for i in range(n+1):

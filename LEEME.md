@@ -22,9 +22,9 @@ Hay dos juegos de luz: vacío (`shell0`, `shell1`, `furn0`, `furn1`) y amoblado 
 
 Si cambia la geometría hay que repetir UV y luz. Si solo cambia un color, basta con exportar.
 
-Medidas tomadas de las fotos que no coinciden con el plano: la ventana de la sala está cerca de 1 m más al oeste y es más ancha, la puerta de entrada está unos 50 cm más cerca de la escalera, la viga y la columna están unos 20 cm más cerca de la calle, y el techo tiene cerca de 2.87 m en la cocina y 3.24 m en la sala. En el segundo piso: el Dormitorio 1 es 10 cm más largo hacia la calle, sus ventanas laterales miden 70 cm de ancho, el pasadizo es unos 4 cm más angosto y el Dormitorio 2 es unos 22 cm más angosto y 25 cm más corto.
+Medidas tomadas de las fotos que no coinciden con el plano: la ventana de la sala está cerca de 1 m más al oeste y es más ancha, la puerta de entrada está unos 50 cm más cerca de la escalera, la viga y la columna están unos 20 cm más cerca de la calle, y el techo tiene cerca de 2.87 m en la cocina y 3.24 m en la sala. En el segundo piso: el Dormitorio 1 es 10 cm más largo hacia la calle, sus ventanas laterales miden 70 cm de ancho, el pasadizo es unos 4 cm más angosto y el Dormitorio 2 es entre 14 y 17 cm más angosto (la pared del pasadizo entra 4 cm después de la columna) y 25 cm más corto.
 
-Supuestos por confirmar: el Dormitorio 2 sale de una sola foto (su closet es una copia del Dormitorio 1), el Dormitorio 3 sigue el plano, losa de 20 cm, orientación del sol.
+Supuestos por confirmar: el Dormitorio 3 sigue el plano (sin fotos todavía), losa de 20 cm, orientación del sol.
 
 Este repositorio guarda solo lo que se escribe a mano. `web/modelo.json`, `web/modelo_m.json`, `web/plano.json`, `web/tex/` y `web/luz/` no están: se generan con los pasos de arriba, y sin ellos la página no abre.
 

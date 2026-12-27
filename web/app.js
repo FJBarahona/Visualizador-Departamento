@@ -9,9 +9,9 @@ const V = [ // nombre, x, y, piso, rumbo (0 este, 90 calle), clave de area, incl
   ['Entrada', 9.2, 3.4, 0, 184, 'Sala comedor', -.1], ['Sala', 6.35, 2.0, 0, 54, 'Sala comedor', -.05], ['Escalera', 7.9, 4.75, 0, -86, 'Sala comedor', .06],
   ['Cocina', 4.2, 3.3, 0, 152, 'Cocina y lavandería', -.12], ['Patio lavandería', 2.35, .95, 0, 190, 'Patio', -.14], ['Baño de visita', 3.68, 2.36, 0, 236, 'Baño de visita', -.42],
   ['Pasillo', 5.8, .6, 1, 86, '', -.12], ['Dormitorio 1', 4.62, 2.72, 1, 166, 'Dormitorio 1', -.16], ['Baño dormitorio 1', 4.82, 4.22, 1, 114, 'Baño del dormitorio 1', -.36],
-  ['Dormitorio 2', 5.62, 3.4, 1, 48, 'Dormitorio 2', -.18], ['Dormitorio 3', 8.5, 5.5, 1, -68, 'Dormitorio 3', -.12], ['Baño del pasillo', 4.92, .5, 1, 150, 'Baño del pasillo', -.34]];
+  ['Dormitorio 2', 5.95, 3.3, 1, 42, 'Dormitorio 2', -.18], ['Dormitorio 3', 8.5, 5.5, 1, -68, 'Dormitorio 3', -.12], ['Baño del pasillo', 4.92, .5, 1, 150, 'Baño del pasillo', -.34]];
 const ZONAS = [[['Escalera', 8.55, .1, 9.8, 2.85], ['Patio lavandería', .1, -.2, 2.66, 1.55], ['Baño de visita', 2.7, .85, 3.98, 2.75], ['Cocina', .1, 1.5, 4.05, 5.7], ['Cocina', 4, 3.69, 5.17, 5.8], ['Cocina', 4, 1.2, 4.74, 3.7], ['Entrada', 8.9, 2.85, 9.8, 3.95], ['Sala', 4.7, .1, 9.8, 6.5]],
-  [['Baño dormitorio 1', 4.0, 3.92, 5.12, 6.4], ['Baño del pasillo', 2.7, .1, 5.19, 1.9], ['Pasillo', 5.18, .1, 6.4, 2.97], ['Escalera', 6.35, .1, 9.8, 1.3], ['Dormitorio 2', 5.2, 2.95, 7.95, 6.3], ['Dormitorio 3', 6.4, 1.3, 11, 7.4], ['Dormitorio 1', 0, 1.6, 5.2, 5.6]]];
+  [['Baño dormitorio 1', 4.0, 3.92, 5.12, 6.4], ['Baño del pasillo', 2.7, .1, 5.19, 1.9], ['Pasillo', 5.18, .1, 6.4, 2.97], ['Escalera', 6.35, .1, 9.8, 1.3], ['Dormitorio 2', 5.2, 2.95, 8.07, 6.3], ['Dormitorio 3', 6.4, 1.3, 11, 7.4], ['Dormitorio 1', 0, 1.6, 5.2, 5.6]]];
 const CORTE = [2.18, 5.35];                       // altura a la que se corta cada piso en la maqueta
 
 // ---------- carga ----------

@@ -20,13 +20,13 @@ def portal(c, n, w, h):
     """guia para que la luz del cielo se muestree por la ventana (menos ruido)"""
     A = bpy.data.lights.new('p', 'AREA'); A.shape = 'RECTANGLE'; A.size = w; A.size_y = h; A.cycles.is_portal = True; q = bpy.data.objects.new('p', A); q.location = (c[0], -c[1], c[2]); q.rotation_euler = Vector((n[0], -n[1], n[2])).to_track_quat('-Z', 'Y').to_euler(); bpy.context.collection.objects.link(q)
 for u0, u1, z0, z1 in VF[1:]: p = FP((u0+u1)/2, -.36); portal((*p, (z0+z1)/2), (NV[0], NV[1], 0), u1-u0, z1-z0)
-for x0, x1, y in ((.905, 3.10, 5.72), (5.62, 7.72, 6.52), (8.156, 9.258, 7.42)): portal(((x0+x1)/2, y, 4.6), (0, -1, 0), x1-x0, 1.6)
+for x0, x1, y in ((.905, 3.10, 5.72), (5.62, 7.76, 6.52), (8.156, 9.258, 7.42)): portal(((x0+x1)/2, y, 4.6), (0, -1, 0), x1-x0, 1.6)
 for y in (2.47, 3.735): portal((-.16, y, 4.6), (1, 0, 0), .7, 1.6)
 portal((1.36, .75, 5.6), (0, 0, -1), 2.6, 1.5)
 for x, y, z, W, r in LUZ:
     A = bpy.data.lights.new('l', 'AREA'); A.shape = 'DISK'; A.size = r; A.energy = W*.55; A.color = (1, .96, .89); q = bpy.data.objects.new('l', A); q.location = (x, -y, z); bpy.context.collection.objects.link(q); q.visible_camera = False
 CUARTOS = {'patio': ((.159,-.10,2.609,1.60), Z['patio'], 5.4), 'cocina': ((.159,1.60,5.2,5.4), Z['cocina'], T1), 'sala': ((4.05,.144,9.7,6.3), Z['sala'], T1), 'bano1': ((2.756,.894,3.894,2.692), Z['cocina'], T1),
- 'hall': ((5.26,.149,6.36,2.97), P2, 5.4), 'dorm1': ((.065,1.648,5.112,5.50), P2, 5.4), 'bano2': ((2.801,.149,5.112,1.849), P2, 5.4), 'bano3': ((4.015,3.995,5.112,6.293), P2, 5.4), 'dorm2': ((5.26,3.045,7.79,6.04), P2, 5.4), 'dorm3': ((8.156,1.398,10.65,7.19), P2, 5.4)}
+ 'hall': ((5.26,.149,6.36,2.97), P2, 5.4), 'dorm1': ((.065,1.648,5.112,5.50), P2, 5.4), 'bano2': ((2.801,.149,5.112,1.849), P2, 5.4), 'bano3': ((4.015,3.995,5.112,6.293), P2, 5.4), 'dorm2': ((5.38,3.045,7.985,6.04), P2, 5.4), 'dorm3': ((8.156,1.398,10.65,7.19), P2, 5.4)}
 SONDA = {'patio': (1.5,.8), 'cocina': (2.3,3.1), 'sala': (7.6,3.0), 'bano1': (3.35,1.75), 'hall': (5.8,1.9), 'dorm1': (2.9,3.4), 'bano2': (4.2,1.0), 'bano3': (4.75,4.75), 'dorm2': (6.6,3.7), 'dorm3': (8.8,4.4)}
 muros = {'0': corte(sol, .3, 0), '1': corte(sol, 4.0, 1)}
 capas = {'0': corte(sol, 2.18, 0), '1': corte(sol, 5.35, 1)}
