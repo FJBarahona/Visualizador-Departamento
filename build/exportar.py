@@ -1,0 +1,79 @@
+# escena_uv.blend -> web/modelo.json + web/plano.json
+import bpy, json, os, sys, pickle, math
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+H = os.path.dirname(os.path.abspath(__file__)); W = f'{H}/../web'; MATS = json.load(open(f'{H}/materiales.json')); base = json.load(open(f'{H}/base.json')); ROOMS = base['rooms']
+bpy.ops.wm.open_mainfile(filepath=f'{H}/escena_uv.blend')
+subs = []; blob = bytearray(); tot = [0, 0]; FIJO = ('shell0', 'shell1', 'furn0', 'furn1', 'nolm', 'fuera'); MUEB = ('mueb0', 'mueb1', 'nolmM')
+import base64
+def guarda(n): global blob; json.dump({'nota': 'Geometria del departamento: vertices e indices, segun los desplazamientos de plano.json (base64)', 'datos': base64.b64encode(blob).decode()}, open(f'{W}/{n}.json', 'w')); print(n, round(len(blob)/1e6, 2), 'MB'); blob = bytearray()  # .json y no .bin: los .bin no se entregan en enlaces publicos
+def put(a):
+    while len(blob) % 4: blob.append(0)
+    o = len(blob); blob.extend(a.tobytes()); return o
+for g in FIJO+MUEB:
+    if g == MUEB[0]: guarda('modelo')
+    if g not in bpy.data.objects: continue
+    me = bpy.data.objects[g].data; me.calc_loop_triangles(); n = len(me.loop_triangles); L = np.empty(n*3, np.int32); me.loop_triangles.foreach_get('loops', L); P = np.empty(n, np.int32); me.loop_triangles.foreach_get('polygon_index', P)
+    nl = len(me.loops); vi = np.empty(nl, np.int32); me.loops.foreach_get('vertex_index', vi); co = np.empty(len(me.vertices)*3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    no = np.empty(nl*3, np.float32); me.corner_normals.foreach_get('vector', no); no = no.reshape(-1, 3)
+    def uv(k):
+        a = np.zeros(nl*2, np.float32)
+        if k in me.uv_layers: me.uv_layers[k].data.foreach_get('uv', a)
+        return a.reshape(-1, 2)
+    u0, u1 = uv('uv0'), uv('lm'); mi = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get('material_index', mi); rm = np.empty(len(me.polygons), np.int32); me.attributes['room'].data.foreach_get('value', rm)
+    names = [m.name for m in me.materials]; groups = {}
+    for t in range(n):
+        m = names[mi[P[t]]]
+        if m in ('calle', 'vereda', 'espejo'): continue
+        r = ROOMS[rm[P[t]]] if MATS[m].get('env') else ''
+        groups.setdefault((m, r), []).append(t)
+    for (m, r), T in sorted(groups.items()):
+        l = L.reshape(-1, 3)[T].ravel(); p = co[vi[l]]; p = np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1); q = no[l]; q = np.stack([q[:, 0], q[:, 2], -q[:, 1]], 1); a = u0[l].copy(); s = MATS[m].get('s', 1)
+        a -= np.floor(a.min(0)/s)*s if m not in ('cuadro1', 'cuadro2') else 0
+        K = np.concatenate([np.round(p*4000), np.round(q*100), np.round(a*4000), np.round(u1[l]*32768)], 1).astype(np.int64); _, f, inv = np.unique(K, axis=0, return_index=True, return_inverse=True); inv = inv.ravel()
+        p, q, a, b = p[f], q[f], a[f], u1[l][f]; lo = p.min(0); sc = max((p.max(0)-lo).max(), 1e-3); us = max(a.max(), 1e-3)
+        d = dict(g=g, f=int(g in MUEB), m=m, r=r, n=len(p), k=len(inv), lo=[round(float(v), 5) for v in lo], sc=float(sc), us=float(us))
+        pp = np.zeros((len(p), 4), np.uint16); pp[:, :3] = np.round((p-lo)/sc*65535); qq = np.zeros((len(p), 4), np.int8); qq[:, :3] = np.round(q*127)
+        d['p'] = put(pp); d['q'] = put(qq); d['a'] = put(np.round(np.clip(a/us, 0, 1)*65535).astype(np.uint16)); d['b'] = put(np.round(np.clip(b, 0, 1)*65535).astype(np.uint16)); d['w'] = 2 if len(p) < 65536 else 4
+        d['i'] = put(inv.astype(np.uint16 if d['w'] == 2 else np.uint32)); subs.append(d); tot[0] += len(p); tot[1] += len(inv)//3
+guarda('modelo_m')
+from types import SimpleNamespace
+sol = pickle.load(open(f'{H}/sol.pkl', 'rb')); xs, ys, zs, V = sol
+def corte(z):
+    k = np.searchsorted(zs, z)-1; M = V[:, :, k]; out = []
+    for j in range(M.shape[1]):
+        i = 0
+        while i < M.shape[0]:
+            if M[i, j]:
+                a = i
+                while i < M.shape[0] and M[i, j]: i += 1
+                out.append((float(xs[a]), float(ys[j]), float(xs[i]), float(ys[j+1])))
+            else: i += 1
+    out.sort(key=lambda r: (r[0], r[2], r[1])); R = []
+    for r in out:
+        if R and R[-1][0] == r[0] and R[-1][2] == r[2] and abs(R[-1][3]-r[1]) < 1e-6: R[-1] = (R[-1][0], R[-1][1], R[-1][2], r[3])
+        else: R.append(r)
+    return R
+r3 = lambda L: [[round(v, 3) for v in r] for r in L]
+C = base['col']; CM = base['colM']
+for z, a, b in ((.1, -1, 2.6), (3.3, 2.62, 5.4)):
+    for x0, y0, x1, y1 in corte(z): C.append([round((x0+x1)/2, 3), round((y0+y1)/2, 3), round((x1-x0)/2, 3), round((y1-y0)/2, 3), 0, a, b])
+SL = .1979; A = math.degrees(math.atan(SL)); fx = 4.9; C.append([fx, round(4.446+SL*(fx-.208)+.13, 3), 5.2, .125, round(A, 2), -1, 2.6])
+C += [[9.78, 3.40, .06, .46, 0, -1, 2]]
+# areas utiles
+def en(R, x, y): return any(a <= x <= c and b <= y <= d for a, b, c, d in R)
+G = {'Patio': [(.159,-.003,2.609,1.492)], 'Cocina y lavandería': [(.159,1.644,2.609,5.4),(2.609,2.844,5.17,5.6),(4.046,1.242,4.74,2.9)], 'Sala comedor': [(5.17,1.242,9.7,6.4),(4.74,1.242,5.2,3.69),(5.255,.144,8.602,1.242)], 'Baño de visita': [(2.756,.894,3.555,2.692),(3.5,1.242,3.894,2.692)],
+ 'Dormitorio 1': [(.065,1.648,2.48,5.50),(2.4,1.996,5.112,3.848),(2.4,3.8,3.863,5.50)], 'Baño del dormitorio 1': [(4.015,3.995,5.112,6.293)], 'Dormitorio 2': [(5.26,3.045,7.79,6.04),(6.509,2.447,7.79,3.1)], 'Dormitorio 3': [(6.509,1.398,8.1,2.3),(8.156,1.398,10.65,4.344),(10.6,2.79,10.90,4.344),(8.156,4.3,9.704,7.19),(9.6,4.647,10.355,6.284)], 'Baño del pasillo': [(2.801,.898,4.01,1.849),(4.0,.149,5.112,1.849)]}
+st = .02; areas = {}
+for n, R in G.items():
+    c = 0
+    for x in np.arange(0, 11.2, st):
+        for y in np.arange(0, 7.4, st):
+            if en(R, x, y) and (n not in ('Cocina y lavandería', 'Sala comedor') or y < 4.446+SL*(x-.208)): c += 1
+    areas[n] = round(c*st*st, 1)
+print(areas)
+json.dump(dict(subs=subs, mats=MATS, cuartos=base['cuartos'], sonda=base['sonda'], col=C, colM=CM, muros={k: r3(v) for k, v in base['muros'].items()}, capas={k: r3(v) for k, v in base['capas'].items()}, areas=areas), open(f'{W}/plano.json', 'w'), separators=(',', ':'))
+print('subs', len(subs), 'vert', tot[0], 'tris', tot[1], 'col', len(C))
+
+import subprocess
+if os.path.exists(f'{W}/luz/mueb1.webp'): subprocess.run(['python3', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pesos.py')], check=True)  # la pagina necesita la tabla de tamanos

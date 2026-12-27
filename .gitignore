@@ -1,0 +1,21 @@
+# claves y configuración local
+.env
+.env.*
+*.pem
+*.key
+# paquetes instalados
+node_modules/
+.venv/
+venv/
+__pycache__/
+# lo que se genera (ver LEEME.md)
+*.blend*
+*.pkl
+build/base.json
+build/bake/
+web/modelo.json
+web/modelo_m.json
+web/plano.json
+web/luz/
+web/tex/
+*.zip

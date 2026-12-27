@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Recorrido dúplex 1</title>
+<meta name="claude:search" content="Recorrido virtual en 3D de un departamento dúplex de dos pisos. La persona camina por dentro en primera persona con teclado, mouse o joystick táctil, salta a cada ambiente, sigue un recorrido guiado o mira la maqueta desde arriba. Se ve realista, con luz de día, vacío como se entrega o con muebles de ejemplo. Otros nombres: tour virtual, visita 3D, render interactivo, casa de muñecas.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body class="inicio">
+<canvas id="lienzo" tabindex="0" aria-label="Vista 3D del departamento"></canvas>
+
+<div id="izq">
+<header id="lugar" aria-live="polite"><b id="nombre">Dúplex 1</b><span id="detalle"></span></header>
+
+<nav id="modos" aria-label="Tipo de vista">
+  <div class="grupo" role="group"><button id="bCaminar" aria-pressed="true">Caminar</button><button id="bMaqueta" aria-pressed="false">Maqueta</button></div>
+  <div class="grupo" id="mueb" role="group" aria-label="Muebles"><button id="bVacio" aria-pressed="true">Vacío</button><button id="bAmoblado" aria-pressed="false">Amoblado</button></div>
+  <div class="grupo" id="pisos" role="group"><button id="bPiso1" aria-pressed="true">Piso 1</button><button id="bPiso2" aria-pressed="false">Piso 2</button></div>
+</nav>
+</div>
+
+<div id="mapa"><canvas id="mini" width="10" height="10" aria-label="Plano del piso. Toca un punto para caminar hasta ahí."></canvas></div>
+<div id="palanca" aria-hidden="true"><i></i></div>
+
+<footer id="barra">
+  <button id="bGuia">Recorrido guiado</button>
+  <div id="cuartos" class="scroll" aria-label="Ambientes"></div>
+  <button id="bAyuda" aria-label="Ayuda y datos">?</button>
+</footer>
+
+<section id="portada">
+  <h1>Recorre el dúplex por dentro</h1>
+  <p>Dos pisos, tres dormitorios, tres baños, patio y lavandería.</p>
+  <div id="carga"><i></i><span>Cargando</span></div>
+  <div class="acciones"><button id="bEntrar" disabled>Entrar</button><button id="bEntrarGuia" disabled>Recorrido guiado</button></div>
+  <small>Hecho a partir de fotos del lugar, vacío como se entrega. Los dormitorios 2 y 3 todavía son provisionales. Los muebles son un ejemplo y no están incluidos.</small>
+</section>
+
+<dialog id="ayuda" autofocus>
+  <h2>Cómo moverte</h2>
+  <dl>
+    <dt>Computadora</dt><dd>Arrastra para mirar. Camina con W A S D o las flechas, y corre con Shift. También puedes hacer clic en el piso para ir hasta ahí.</dd>
+    <dt>Celular</dt><dd>Arrastra para mirar, usa el círculo de la izquierda para caminar o toca el piso.</dd>
+    <dt>Atajos</dt><dd>Los botones de abajo y el plano pequeño te llevan caminando a cada ambiente. En Maqueta ves todo el piso desde arriba.</dd>
+    <dt>Muebles</dt><dd>Vacío muestra el departamento como se entrega. Amoblado agrega muebles de ejemplo para imaginar los tamaños.</dd>
+  </dl>
+  <h2>Ambientes</h2>
+  <ul id="areas"></ul>
+  <p>Áreas y medidas aproximadas. El departamento se entrega vacío: los muebles de la vista Amoblado son solo un ejemplo. Los dormitorios 2 y 3, la luz y la vista a la calle son referenciales.</p>
+  <button id="bCerrar">Cerrar</button>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
