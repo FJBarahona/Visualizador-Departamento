@@ -4,7 +4,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 H = os.path.dirname(os.path.abspath(__file__)); W = f'{H}/../web'; MATS = json.load(open(f'{H}/materiales.json')); base = json.load(open(f'{H}/base.json')); ROOMS = base['rooms']
 bpy.ops.wm.open_mainfile(filepath=f'{H}/escena_uv.blend')
-subs = []; blob = bytearray(); tot = [0, 0]; FIJO = ('shell0', 'shell1', 'furn0', 'furn1', 'nolm', 'fuera'); MUEB = ('mueb0', 'mueb1', 'nolmM')
+subs = []; blob = bytearray(); tot = [0, 0]; FIJO = ('shell0', 'shell1', 'furn0', 'furn1', 'nolm', 'calle'); MUEB = ('mueb0', 'mueb1', 'nolmM')
 import base64
 def guarda(n): global blob; json.dump({'nota': 'Geometria del departamento: vertices e indices, segun los desplazamientos de plano.json (base64)', 'datos': base64.b64encode(blob).decode()}, open(f'{W}/{n}.json', 'w')); print(n, round(len(blob)/1e6, 2), 'MB'); blob = bytearray()  # .json y no .bin: los .bin no se entregan en enlaces publicos
 def put(a):
@@ -23,8 +23,9 @@ for g in FIJO+MUEB:
     u0, u1 = uv('uv0'), uv('lm'); mi = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get('material_index', mi); rm = np.empty(len(me.polygons), np.int32); me.attributes['room'].data.foreach_get('value', rm)
     names = [m.name for m in me.materials]; groups = {}
     for t in range(n):
+        if g == 'calle': groups.setdefault(('afuera', ''), []).append(t); continue
         m = names[mi[P[t]]]
-        if m in ('calle', 'vereda', 'espejo'): continue
+        if m == 'espejo': continue
         r = ROOMS[rm[P[t]]] if MATS[m].get('env') else ''
         groups.setdefault((m, r), []).append(t)
     for (m, r), T in sorted(groups.items()):
@@ -63,7 +64,7 @@ C += [[9.78, 3.40, .06, .46, 0, -1, 2]]
 # areas utiles
 def en(R, x, y): return any(a <= x <= c and b <= y <= d for a, b, c, d in R)
 G = {'Patio': [(.159,-.003,2.609,1.492)], 'Cocina y lavandería': [(.159,1.644,2.609,5.4),(2.609,2.844,5.17,5.6),(4.046,1.242,4.74,2.9)], 'Sala comedor': [(5.17,1.242,9.7,6.4),(4.74,1.242,5.2,3.69),(5.255,.144,8.602,1.242)], 'Baño de visita': [(2.756,.894,3.555,2.692),(3.5,1.242,3.894,2.692)],
- 'Dormitorio 1': [(.065,1.648,2.48,5.50),(2.4,1.996,5.112,3.848),(2.4,3.8,3.863,5.50)], 'Baño del dormitorio 1': [(4.015,3.995,5.112,6.293)], 'Dormitorio 2': [(5.372,3.045,7.985,4.5),(5.41,4.5,7.985,6.04),(6.443,2.41,7.985,3.045)], 'Dormitorio 3': [(6.509,1.398,8.1,2.3),(8.156,1.398,10.65,4.344),(10.6,2.79,10.90,4.344),(8.156,4.3,9.704,7.19),(9.6,4.647,10.355,6.284)], 'Baño del pasillo': [(2.801,.898,4.01,1.849),(4.0,.149,5.112,1.849)]}
+ 'Dormitorio 1': [(.065,1.648,2.48,5.50),(2.4,1.996,5.112,3.848),(2.4,3.8,3.863,5.50)], 'Baño del dormitorio 1': [(4.015,3.995,5.112,6.293)], 'Dormitorio 2': [(5.372,3.045,7.985,4.5),(5.41,4.5,7.985,6.04),(6.443,2.41,7.985,3.045)], 'Dormitorio 3': [(6.509,1.398,8.15,2.3),(8.13,1.398,10.565,4.432),(10.5,2.654,10.846,4.432),(8.13,4.4,9.562,6.95),(9.5,4.764,10.457,5.88),(9.5,4.4,9.748,5.88)], 'Baño del pasillo': [(2.801,.898,4.01,1.849),(4.0,.149,5.112,1.849)]}
 st = .02; areas = {}
 for n, R in G.items():
     c = 0

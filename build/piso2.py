@@ -1,4 +1,4 @@
-# Segundo piso tal como se ve en las fotos: pasadizo, baño compartido, Dormitorio 1 con su baño y Dormitorio 2. Dormitorio 3: provisional.
+# Segundo piso tal como se ve en las fotos: pasadizo, baño compartido, Dormitorio 1 con su baño, Dormitorio 2 y Dormitorio 3.
 # Medidas sacadas de las fotos (error de 2 a 5 cm); lo que no aparece en ninguna foto sigue el plano.
 from piso1 import *
 U = P2; TT = 5.40; TELA = ('cortina3', 'cortina3', 'cortina4')
@@ -42,7 +42,7 @@ def vent(lado, a0, a1, z0, z1, c, mul=(), zs=None, vid='vidrio', room='dorm1', f
         else: V(a, b, z0+f, z1-f)
 
 def reja_o(y0, y1, z0, z1, x=-.19):
-    g = dict(group='fuera'); n = 4; d = .154
+    g = dict(group='nolm'); n = 4; d = .154
     for i in range(n): c = (y0+y1)/2+d*(i-(n-1)/2); boxp(x-.017, c-.017, z0-.08, x+.017, c+.017, z1+.02, 'reja', 'exterior', 0, **g)
     for z, h in ((z1-.16, .09), (z0-.10, .04)): boxp(x-.02, y0-.04, z, x+.02, y1+.04, z+h, 'reja', 'exterior', 0, **g)
 
@@ -190,10 +190,31 @@ def dorm2():
     closet(r, (7.214, 3.07, U), 0, 1.542, .66, -.146, .178, p=.066, t=2.135, cubos=(.523, .847, 1.171, 1.489, 1.799), izq=1.084, der=(1.751, .425), tubos=(2.033, .996, 1.656), y0=.05, zoc=False, mp='cedro2')
     col(6.443, 2.41, E, 3.07, U, TT); LUZ.append((6.6, 4.0, TT-.02, 70, .3))
 
+def closet3(r, x0, xb, y0, yp, y1, yv):
+    """closet del Dormitorio 3: un solo panel vertical (yv); a la izquierda repisas con mensulas y tubo, a la derecha cubos hasta la pared.
+    x0 = frente, xb = fondo, y0 = pared norte (detras del pilar), yp = cara del pilar, y1 = pared sur"""
+    m = 'melamina_w'; t = .018; f = x0+.088; zp = U+.072; b = lambda a, c, z0, z1, mm=m, xa=f, xf=xb, q=.0015, **k: boxp(xa, a, z0, xf, c, z1, mm, r, q, **k)
+    b(yp, y1, U, zp-.004, 'cedro2', x0+.004, xb, 0, grain=1, smooth=False); b(y0, y1, zp-.004, zp, 'cedro2', x0, xb, 0, grain=1, smooth=False)
+    finish(tube([(x0+.001, -yp, zp-.012), (x0+.001, -y1, zp-.012)], .010, 10), 'c', 'cedro2', r); b(yp, y1, U, U+.050, 'cedro2', x0-.008, x0+.005, .003, grain=1)
+    for y in (yp+(y1-yp)/3, yp+(y1-yp)*2/3): boxp(x0+.02, y-.0008, zp, xb, y+.0008, zp+.0004, 'negro', r, 0, smooth=False)
+    zt = U+2.140; b(y0, y1, zt-t, zt); b(yv-t/2, yv+t/2, zp, zt-t, grain=2)
+    for z in (1.820, 1.505, 1.195, .885, .570): b(yv+t/2, y1, U+z-t, U+z, q=.001)
+    for z in (1.750, .440): b(y0, yv-t/2, U+z-t, U+z)
+    def mensula(y, z, xa, xf, s):   # tira con la punta redondeada
+        k = [(xa+.048*(1-math.cos(a)), z-.050+.050*(1-math.sin(a))) for a in [i*math.pi/16 for i in range(9)]]; finish(extr([(xa, z)]+k+[(xf, z-.050), (xf, z)], 'y', y, y+s*t), 'c', m, r, smooth=False)
+    for z, xf in ((2.140, x0+.40), (1.750, x0+.36), (.440, x0+.30)): mensula(yp, U+z-t, f+.012, x0+.331, 1); mensula(y0, U+z-t, x0+.331, xb-.10, 1)
+    b(yv+t/2, yv+t/2+t, U+.52, U+.552, xa=f+.02, xf=xb-.1)
+    xt, zz = 10.10, U+1.665; finish(tube([(xt, -y0-.004, zz), (xt, -yv+t/2+.004, zz)], .013, 16), 'c', 'cromo', r)
+    for y, a in ((y0, 90), (yv-t/2, -90)): finish(lathe([(0, 0), (.024, 0), (.024, .004), (.017, .010), (.017, .014)], 20, cap=False), 'c', 'cromo', r, mx=Matrix.Translation((xt, -y, zz)) @ Matrix.Rotation(math.radians(a), 4, 'X'))
+
 def dorm3():
-    """provisional hasta tener sus fotos"""
-    r = 'dorm3'; vent('S', 8.156, 9.258, 3.79, TT, 7.29, (8.42, 8.99), 5.01, room=r); riel('S', 8.17, 9.62, 7.19, 5.350, r); cort('S', 9.24, 9.58, 7.19, 5.365, 4.95, 3.12, r, 17)
-    for x, y, w, k in ((9.3, 3.2, 62, .15), (8.95, 5.7, 42, .13), (7.3, 1.85, 24, .10)): led(r, x, y, TT, w, k)
+    """medido en cinco fotos: viga alta de norte a sur, dintel antes del tramo de la ventana, closet abierto entre el pilar y la pared"""
+    r = 'dorm3'; W, YS = 8.130, 6.95
+    vent('S', 8.182, 9.40, 3.78, TT, 7.045, (8.492, 9.083), 5.01, room=r); riel('S', 8.20, 9.55, YS, 5.350, r); cort('S', 9.195, 9.505, YS, 5.365, 4.99, 3.09, r, 17); cort('S', 8.195, 8.475, YS, 5.365, 4.99, 3.04, r, 18)
+    closet3(r, 9.748, 10.457, 4.586, 4.764, 5.88, 5.535); col(9.80, 4.586, 10.457, 5.88, U, TT)
+    negra(r, 10.250, 4.432, 4.822, 180); placa(r, 10.117, 4.432, 4.852, 180, 'ciega'); negra(r, 10.222, 4.432, 3.272, 180); negra(r, 8.295, 1.398, 3.298, 0); negra(r, 10.565, 1.95, 3.232, -90)
+    negra(r, W, 5.90, 3.255, 90); negra(r, W, 3.495, 3.24, 90); negra(r, 6.81, 2.30, 4.255, 180, .066, .118, 'doble')
+    led(r, 8.95, 2.75, TT, 46, .15); LUZ.append((8.85, 5.9, TT-.02, 26, .3)); LUZ.append((7.3, 1.85, TT-.02, 16, .2))
 
 def pasadizo():
     r = 'hall'; w = lambda y, z, t, **k: placa(r, 5.26, y, z, 90, t, **k)

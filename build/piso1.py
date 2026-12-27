@@ -84,8 +84,8 @@ def escalera():
     # canto metalico de cada paso
     for k, (a, b, n) in fr.items():
         d = Vector((b[0]-a[0], b[1]-a[1])).normalized(); q = Vector((-d.y, d.x)); q = q if q.dot(Vector(n[:2])) < 0 else -q; A, C = Vector(a), Vector(b)
-        finish(prism([tuple(A-q*.004), tuple(C-q*.004), tuple(C+q*.004), tuple(A+q*.004)], zk(k)-.011, zk(k)+.0022, .002), 'e', 'perfil', r)
-        finish(prism([tuple(A), tuple(C), tuple(C+q*.042), tuple(A+q*.042)], zk(k)-.002, zk(k)+.0018, .0006), 'e', 'platina', r)  # platina ancha y gastada
+        f_, g_ = -q*.004, q*.042; z0, z1 = zk(k)-.012, zk(k)+.002; W_ = lambda p, z: (p.x, p.y, z)   # platina de aluminio: tapa y labio, con la misma luz limpia de los pasos
+        caras([([W_(A+f_, z1), W_(C+f_, z1), W_(C+g_, z1), W_(A+g_, z1)], (0, 0, 1)), ([W_(A+f_, z0), W_(C+f_, z0), W_(C+f_, z1), W_(A+f_, z1)], (-q.x, -q.y, 0))], 'platina', r)
     # zocalo escalonado contra las paredes
     def banda(pasos, fin, eje, c0, c1, sg, u0, ini):
         U = [p[0] for p in pasos]+[fin]; z = [p[1] for p in pasos]; e = .10; P = [(U[0]-(e if ini else 0), SA if ini else z[0])]+([(U[0], SA)] if ini else [])
@@ -95,7 +95,7 @@ def escalera():
             u = U[i]-(e if i or ini else 0); P.append((u, z[i]+e))
             if i: P.append((u, z[i-1]+e))
         Q = [];  [Q.append(p) for p in P if not Q or math.dist(p, Q[-1]) > 1e-5]
-        finish(extr([(u0+sg*u, zz) for u, zz in Q], eje, c0, c1), 'e', 'porc_liso', r, smooth=False)
+        finish(extr([(u0+sg*u, zz) for u, zz in Q], eje, c0, c1), 'e', 'porc_liso', r, smooth=False, group='shell0')
     banda([(.25*(k-1), zk(k)) for k in range(1, 8)]+[(YA-W1[1], zk(8))], YA-Y0, 'x', X1-.011, X1, -1, YA, True)
     banda([(0, zk(8)), (X1-W2[0], zk(9))]+[(X1-rx(k), zk(k)) for k in range(10, 19)], X1-XE, 'y', Y0, Y0+.011, -1, X1, False)
     banda([(X1-rx(k), zk(k)) for k in (17, 18)], X1-XE, 'y', 1.241, 1.2505, -1, X1, False)
@@ -131,10 +131,17 @@ def vfach(u0, u1, z0, z1, mul, zs, vid, room, f=.035):
             for c0, c1 in ((z0+f, za), (zb+s, zc-s), (zd, z1-f)): fq(a, b, -.14, c0, c1, vid, room)
         else: fq(a, b, -.14, z0+f, z1-f, vid, room)
 
-def reja(u0, u1, z0, z1, paso=.2):
+def reja(u0, u1, z0, z1, paso=.2, marco=False):
+    if marco:   # la de la cocina: marco de tubo cuadrado y barrotes, separada de la pared
+        n = round((u1-u0)/.18); g = dict(group='nolm'); a, b, c, d = u0-.09, u1+.09, z0-.10, z1+.09
+        for i in range(1, n): u = a+(b-a)*i/n; fb(u-.016, u+.016, -.365, -.333, c+.04, d-.04, 'reja', 0, 'exterior', **g)
+        for q in ((a, b, c, c+.04), (a, b, d-.04, d), (a, a+.04, c+.04, d-.04), (b-.04, b, c+.04, d-.04)): fb(q[0], q[1], -.37, -.33, q[2], q[3], 'reja', 0, 'exterior', **g)
+        for u in (a+.02, b-.02):
+            for z in (c+.02, d-.02): fb(u-.015, u+.015, -.33, -.249, z-.015, z+.015, 'reja', 0, 'exterior', **g)
+        return
     n = round((u1-u0)/paso); d = (u1-u0)/n
-    for i in range(n): u = u0+d*(i+.5); fb(u-.019, u+.019, -.325, -.290, z0-.10, z1+.10, 'reja', 0, 'exterior', group='fuera')
-    for z in (z0-.12, z1+.08): fb(u0-.05, u1+.05, -.33, -.285, z, z+.04, 'reja', 0, 'exterior', group='fuera')
+    for i in range(n): u = u0+d*(i+.5); fb(u-.019, u+.019, -.325, -.290, z0-.10, z1+.10, 'reja', 0, 'exterior', group='nolm')
+    for z in (z0-.12, z1+.08): fb(u0-.05, u1+.05, -.33, -.285, z, z+.04, 'reja', 0, 'exterior', group='nolm')
 
 def cortina_r(u0, u1, zt, zv, zb, room, seed, FP=FP, NV=NV, tela=('cortina1', 'cortina2', 'cortina2'), L=.088, pin=0):
     """cortina gris con cenefa, flecos y banda oscura abajo, como la de las fotos"""
@@ -163,7 +170,7 @@ def cortina_r(u0, u1, zt, zv, zb, room, seed, FP=FP, NV=NV, tela=('cortina1', 'c
 
 def ventanas():
     (a0, a1, az0, az1), (b0, b1, bz0, bz1), (c0, c1, cz0, cz1) = VF
-    vfach(a0, a1, az0, az1, (1.46, 2.19), (1.085, 1.166, 1.58, 1.68), 'esmerilado', 'cocina')
+    vfach(a0, a1, az0, az1, (1.46, 2.19), (1.085, 1.166, 1.58, 1.68), 'esmerilado_r', 'cocina'); reja(a0, a1, az0, az1, marco=True)
     vfach(b0, b1, bz0, bz1, (), None, 'vidrio', 'cocina', .022); vfach(c0, c1, cz0, cz1, (6.40, 7.25), (.75, .85, 1.29, 1.39), 'vidrio', 'sala')
     reja(b0, b1, bz0, bz1); reja(c0, c1, cz0, cz1)
     for u0, u1, r, z in ((3.84, 5.33, 'cocina', 2.285), (5.33, 8.34, 'sala', 2.055)):
@@ -338,12 +345,5 @@ def sala1():
     led(r, 6.84, 1.95, T1, 85, .16); g = G(r, (6.94, 4.31, T1)); g(lathe([(.05, 0), (.05, -.018), (.038, -.030), (0, -.034)], 28, cap=False), 'blanco')
 
 # ---------- lo que se ve por la ventana, cerca ----------
-def afuera():
-    g = dict(group='fuera'); u0, u1 = -.5, 13; v0, v1 = -2.6, -.26
-    fb(u0, u1, v0, v1, SA-.22, SA-.03, 'terraza', 0, 'exterior', **g); P = lambda u, z, v=-2.5: (FP(u, v)[0], -FP(u, v)[1], z)
-    for z in (SA+.10, .40): finish(tube([P(u0, z), P(u1, z)], .02, 6), 'x', 'baranda', 'exterior', **g)
-    for i in range(int((u1-u0)/.125)): u = u0+.125*i; finish(tube([P(u, SA+.10), P(u, .40)], .0075, 5), 'x', 'baranda', 'exterior', **g)
-    finish(tube([(6.93, -10.9, -14), (6.93, -10.9, 9.0)], .165, 14), 'x', 'poste', 'exterior', **g)
-
 def primer_piso():
-    plataforma(); rodapie(); escalera(); ventanas(); cocina1(); patio(); bano(); sala1(); afuera()
+    plataforma(); rodapie(); escalera(); ventanas(); cocina1(); patio(); bano(); sala1()

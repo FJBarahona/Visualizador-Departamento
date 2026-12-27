@@ -12,9 +12,10 @@ def fill(a, k, n=14):
 def caja(x, r):
     x = np.pad(x.astype(np.float32), ((r+1, r), (r+1, r))).cumsum(0).cumsum(1); n = 2*r+1; return x[n:, n:]-x[:-n, n:]-x[n:, :-n]+x[:-n, :-n]
 def visible(a):
-    """texeles utiles: descarta solo lo tapado del todo (negro en 7x7), no la penumbra con ruido"""
-    v = a[..., 3] > .5; n = v & (a[..., :3].max(2) <= 1e-4); nucleo = n & (caja(v & ~n, 3) < .5); luz = caja(a[..., :3].max(2)*v, 2)/np.maximum(caja(v, 2), 1)
-    return v & ~(n & ((caja(nucleo, 3) > .5) | (luz > .12)))  # y los texeles negros sueltos en zonas claras (borde a medio tapar)
+    """texeles utiles: descarta lo tapado por otras piezas (negro) y su borde a medio tapar, que si no mancha las juntas con lineas oscuras"""
+    v = a[..., 3] > .5; m = a[..., :3].max(2); n = v & (m <= 1e-4); nucleo = n & (caja(v & ~n, 1) < .5); luz = caja(m*v, 2)/np.maximum(caja(v, 2), 1)
+    t = n & ((caja(nucleo, 1) > .5) | (luz > .05)); u = v & ~t; ref = caja(m*u, 3)/np.maximum(caja(u, 3), 1)
+    return u & ~((caja(t, 1) > .5) & (m < .62*ref))
 def denoise(a):
     h, w = a.shape[:2]; s = bpy.data.scenes.new('d'); im = bpy.data.images.new('i', w, h, float_buffer=True, alpha=True); im.colorspace_settings.name = 'Linear Rec.709'
     im.pixels.foreach_set(np.dstack([a, np.ones((h, w), np.float32)]).astype(np.float32).ravel()); im.update()
@@ -48,17 +49,36 @@ def alisa(a, k, r=8, s=.10):
         for dx in range(-r, r+1, 2):
             g = math.exp(-(dx*dx+dy*dy)/(2*(r*.55)**2)); q = (dy, dx); w = (np.roll(I, q, (0, 1)) == I)*np.exp(-((np.roll(m, q, (0, 1))-m)/s)**2/2).astype(np.float32)*g; S += np.roll(a, q, (0, 1))*w[..., None]; W += w
     return np.where(k[..., None], S/np.maximum(W, 1e-6)[..., None], a).astype(np.float32)
+def delgadas(a, k, lado=7, r=18):
+    """molduras, cantos y perfiles de pocos texeles de ancho: su luz se promedia a lo largo de la pieza, sin las manchas del ruido"""
+    I = islas(k); fino = k & (caja(k, lado//2) < lado*lado-.5) ; n = np.bincount(I.ravel(), k.ravel()); ancho = np.bincount(I.ravel(), (k & ~fino).ravel()); es = (ancho == 0)[I] & k
+    m = a.mean(2); S = np.zeros_like(a); W = np.zeros(k.shape, np.float32); med = caja(np.where(es, m, 0), 6)/np.maximum(caja(es, 6), 1)
+    p = np.where(es & (m > .55*med), 1, .02).astype(np.float32)   # lo muy oscuro casi no cuenta
+    for d in range(-r, r+1):
+        for q in ((d, 0), (0, d)) if d else ((0, 0),):
+            w = (np.roll(I, q, (0, 1)) == I)*np.roll(p, q, (0, 1))*math.exp(-d*d/(2*(r*.5)**2)); S += np.roll(a, q, (0, 1))*w[..., None]; W += w
+    return np.where(es[..., None], S/np.maximum(W, 1e-6)[..., None], a).astype(np.float32)
+def ruido_azul(n=256, seed=0):
+    """trama para el tramado: sin grumos, el filtro del visor la borra"""
+    r = np.random.default_rng(seed).random((n, n)); f = np.hypot(np.fft.fftfreq(n)[:, None], np.fft.fftfreq(n)[None]); h = np.clip(f/.35, 0, 1)**2
+    for _ in range(12): r = np.fft.ifft2(np.fft.fft2(r-r.mean())*h).real; o = np.empty(n*n); o[np.argsort(r.ravel())] = (np.arange(n*n)+.5)/(n*n); r = o.reshape(n, n)
+    return r
+TRAMA = ruido_azul()
 def cod(a, f, q, M=M):
-    e = np.sqrt(np.clip(a/M, 0, 1)); e = e[::-1]; rng = np.random.default_rng(0); e = e*255+rng.random(e.shape)*.6+.2
-    Image.fromarray(np.clip(e, 0, 255).astype('uint8')).save(f, quality=q, method=6)
+    """raiz(x/M) en 8 bits. q=0: sin perdida y tramado (la compresion con perdida deja cuadros visibles en las paredes lisas)"""
+    e = np.sqrt(np.clip(a/M, 0, 1))[::-1]; h, w = e.shape[:2]
+    if q: Image.fromarray(np.clip(e*255+np.random.default_rng(0).random(e.shape)*.6+.2, 0, 255).astype('uint8')).save(f, quality=q, method=6); return
+    t = np.tile(TRAMA, (h//256+1, w//256+1))[:h, :w, None]; Image.fromarray(np.clip(e*255+t, 0, 255).astype('uint8')).save(f, lossless=True, quality=100, method=6)
 for g in sys.argv[1:]:
-    if g.startswith('env_') or g in ('fondo', 'vista'):
-        def exr(g): r = bpy.data.images.load(f'{B}/{g}.exr'); w, h = r.size; b = np.empty(w*h*4, np.float32); r.pixels.foreach_get(b); return b.reshape(h, w, 4)[..., :3]
-        a = exr(g)
-        if g == 'vista':  # calle (-80 a 80 grados) y costado oeste (70 a 160), empalmados entre 72 y 79
-            o = exr('oeste'); v = np.zeros((a.shape[0], 240*16, 3), np.float32); v[:, :2560] = a; k = np.zeros(3840, np.float32); x = (np.arange(3840)+.5)/16-80; k = np.clip((x-72)/7, 0, 1); k = k*k*(3-2*k); w = np.zeros_like(v); w[:, 2400:] = o; a = v*(1-k)[None, :, None]+w*k[None, :, None]
-        cod(a, f'{OUT}/{g}.webp', 88, 16.0 if g.startswith('env_') else 8.0); print(g, a.max(), a.mean()); continue
+    if g.startswith('env_') or g in ('fondo', 'vista', 'oeste'):
+        r = bpy.data.images.load(f'{B}/{g}.exr'); w, h = r.size; a = np.empty(w*h*4, np.float32); r.pixels.foreach_get(a); a = a.reshape(h, w, 4)[..., :3]; cod(a, f'{OUT}/{g}.webp', 88 if g.startswith('env_') else 84, 16.0 if g.startswith('env_') else 8.0); print(g, a.max(), a.mean())
+        if os.path.exists(f'{B}/{g}_d.exr'):
+            r = bpy.data.images.load(f'{B}/{g}_d.exr'); w, h = r.size; a = np.empty(w*h*4, np.float32); r.pixels.foreach_get(a); d = a.reshape(h, w, 4)[..., 0]
+            for _ in range(2): e = np.pad(d, 1, 'edge'); d = (e[1:-1, 1:-1]*2+e[:-2, 1:-1]+e[2:, 1:-1]+e[1:-1, :-2]+e[1:-1, 2:])/6
+            v = np.round(np.sqrt(np.clip(4*d, 0, 1))*255).astype(np.uint8); Image.fromarray(np.repeat(v[::-1, :, None], 3, 2)).save(f'{OUT}/{g}_d.webp', lossless=True, method=6); print(g, 'cerca', round(1/d.max(), 1), 'm')
+        continue
     a = np.load(f'{B}/{g}.npy'); k = visible(a); a, _ = fill(a[..., :3], k, 8); b = denoise(a); assert abs(b.mean()-a.mean()) < .1*a.mean()+.01, (b.mean(), a.mean())
-    if g.startswith('shell'): b = alisa(b, k)
-    b, _ = fill(b*k[..., None], k, 24); cod(b, f'{OUT}/{g}.webp', 86); print(g, 'ok', b[k].mean(0).round(3), os.path.getsize(f'{OUT}/{g}.webp')//1024, 'KB')
+    if g == 'calle': b, _ = fill(b*k[..., None], k, 12); cod(b, f'{OUT}/calle.webp', 84, 8.0); print(g, 'ok', b[k].mean(0).round(3), os.path.getsize(f'{OUT}/calle.webp')//1024, 'KB'); continue
+    b = alisa(b, k) if g.startswith('shell') else alisa(b, k, 4, .08); b = delgadas(b, k)
+    b, z = fill(b*k[..., None], k, 6); b *= z[..., None]; cod(b, f'{OUT}/{g}.webp', 0 if g.startswith('shell') else 95); print(g, 'ok', b[k].mean(0).round(3), os.path.getsize(f'{OUT}/{g}.webp')//1024, 'KB')
 if os.path.exists(f'/tmp/den{os.getpid()}.exr'): os.remove(f'/tmp/den{os.getpid()}.exr')

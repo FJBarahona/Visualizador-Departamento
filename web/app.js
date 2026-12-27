@@ -2,14 +2,14 @@
 import * as T from 'three';
 const $ = id => document.getElementById(id), { PI, min, max, abs, hypot, sin, cos, atan2, sqrt } = Math;
 const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const LM = 6, ENV = 16, FONDO = 8;              // escalas de la luz horneada (raiz cuadrada en 8 bits)
+const LM = 6, ENV = 16, FONDO = 8, FUERA = .55;              // escalas de la luz horneada (raiz cuadrada en 8 bits)
 
 // ---------- ambientes ----------
 const V = [ // nombre, x, y, piso, rumbo (0 este, 90 calle), clave de area, inclinacion
   ['Entrada', 9.2, 3.4, 0, 184, 'Sala comedor', -.1], ['Sala', 6.35, 2.0, 0, 54, 'Sala comedor', -.05], ['Escalera', 7.9, 4.75, 0, -86, 'Sala comedor', .06],
   ['Cocina', 4.2, 3.3, 0, 152, 'Cocina y lavandería', -.12], ['Patio lavandería', 2.35, .95, 0, 190, 'Patio', -.14], ['Baño de visita', 3.68, 2.36, 0, 236, 'Baño de visita', -.42],
   ['Pasillo', 5.8, .6, 1, 86, '', -.12], ['Dormitorio 1', 4.62, 2.72, 1, 166, 'Dormitorio 1', -.16], ['Baño dormitorio 1', 4.82, 4.22, 1, 114, 'Baño del dormitorio 1', -.36],
-  ['Dormitorio 2', 5.95, 3.3, 1, 42, 'Dormitorio 2', -.18], ['Dormitorio 3', 8.5, 5.5, 1, -68, 'Dormitorio 3', -.12], ['Baño del pasillo', 4.92, .5, 1, 150, 'Baño del pasillo', -.34]];
+  ['Dormitorio 2', 5.95, 3.3, 1, 60, 'Dormitorio 2', -.18], ['Dormitorio 3', 8.55, 2.0, 1, 66, 'Dormitorio 3', -.12], ['Baño del pasillo', 4.92, .5, 1, 150, 'Baño del pasillo', -.34]];
 const ZONAS = [[['Escalera', 8.55, .1, 9.8, 2.85], ['Patio lavandería', .1, -.2, 2.66, 1.55], ['Baño de visita', 2.7, .85, 3.98, 2.75], ['Cocina', .1, 1.5, 4.05, 5.7], ['Cocina', 4, 3.69, 5.17, 5.8], ['Cocina', 4, 1.2, 4.74, 3.7], ['Entrada', 8.9, 2.85, 9.8, 3.95], ['Sala', 4.7, .1, 9.8, 6.5]],
   [['Baño dormitorio 1', 4.0, 3.92, 5.12, 6.4], ['Baño del pasillo', 2.7, .1, 5.19, 1.9], ['Pasillo', 5.18, .1, 6.4, 2.97], ['Escalera', 6.35, .1, 9.8, 1.3], ['Dormitorio 2', 5.2, 2.95, 8.07, 6.3], ['Dormitorio 3', 6.4, 1.3, 11, 7.4], ['Dormitorio 1', 0, 1.6, 5.2, 5.6]]];
 const CORTE = [2.18, 5.35];                       // altura a la que se corta cada piso en la maqueta
@@ -27,6 +27,12 @@ function oscuro() { const t = document.documentElement.dataset.theme; return t ?
 
 T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace('color *= toneMappingExposure;\n\tcolor = LINEAR_SRGB_TO_LINEAR_REC2020 * color;', 'color *= toneMappingExposure * vec3( .95, 1., 1.09 );\n\tcolor = LINEAR_SRGB_TO_LINEAR_REC2020 * color;').replace('color = agxDefaultContrastApprox( color );', 'color = agxDefaultContrastApprox( color );\ncolor = pow( max( color, vec3( 0. ) ), vec3( 1.22 ) );color = mix( vec3( dot( color, vec3( .2126, .7152, .0722 ) ) ), color, 1.12 );'); // un poco mas de contraste
 
+// la luz horneada se lee con un filtro bicubico: asi no se notan los cuadros de la textura
+const BIC = `vec4 bic(sampler2D t,vec2 u){vec2 s=vec2(textureSize(t,0)),p=u*s-.5,f=fract(p);p-=f;vec2 a=1.-f,f2=f*f,w0=a*a*a/6.,w1=2./3.-f2+.5*f2*f,w3=f2*f/6.,w2=1.-w0-w1-w3,g0=w0+w1,g1=w2+w3,h0=(p+w1/g0-.5)/s,h1=(p+w3/g1+1.5)/s;
+  return (texture2D(t,h0)*g0.x+texture2D(t,vec2(h1.x,h0.y))*g1.x)*g0.y+(texture2D(t,vec2(h0.x,h1.y))*g0.x+texture2D(t,h1)*g1.x)*g1.y;}\n`;
+const uF = { value: FUERA }, uCam = { value: new T.Vector3() }; // brillo de la calle, que no cambia con la exposicion de cada ambiente
+const LUZ = {};                                  // exposicion de cada ambiente, segun su luz
+
 async function cargar() {
   R = new T.WebGLRenderer({ canvas: lz, antialias: true, powerPreference: 'high-performance' });
   R.toneMapping = T.AgXToneMapping; R.toneMappingExposure = 1.0; R.setPixelRatio(min(devicePixelRatio, 2));
@@ -37,33 +43,40 @@ async function cargar() {
   const tex = {}; const aniso = min(8, R.capabilities.getMaxAnisotropy());
   const textura = (n, s, srgb) => { const k = n + s; if (tex[k]) return tex[k]; const t = new T.Texture(F[`tex/${n}.jpg`]); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / s, 1 / s); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = aniso; t.needsUpdate = true; return tex[k] = t; };
   const luz = {}, ponLuz = L => { for (const g of L) { const t = luz[g] = new T.Texture(F[`luz/${g}.webp`]); t.channel = 1; t.generateMipmaps = false; t.minFilter = T.LinearFilter; t.needsUpdate = true; } }; ponLuz(['shell0', 'shell1', 'furn0', 'furn1']);
+  const calle = new T.Texture(F['luz/calle.webp']); calle.channel = 1; calle.anisotropy = aniso; calle.needsUpdate = true;
 
   // sondas de reflejo por ambiente
   const pm = new T.PMREMGenerator(R), cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
   for (const n in plano.sonda) {
     const im = F[`luz/env_${n}.webp`], w = cv.width = im.width, h = cv.height = im.height; cx.drawImage(im, 0, 0); const d = cx.getImageData(0, 0, w, h).data, a = new Uint16Array(w * h * 4);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = (y * w + (x + w / 4) % w) * 4, o = ((h - 1 - y) * w + x) * 4; for (let c = 0; c < 3; c++) { const v = d[s + c] / 255; a[o + c] = T.DataUtils.toHalfFloat(v * v * ENV); } a[o + 3] = 15360; }
+    { let q = 0, l = 0; for (let y = 0; y < h; y++) { const k = sin((y + .5) / h * PI); for (let x = 0; x < w; x += 2) { const o = (y * w + x) * 4, v = (d[o] ** 2 * .2126 + d[o + 1] ** 2 * .7152 + d[o + 2] ** 2 * .0722) / 65025 * ENV; q += k; l += Math.log(max(.02, min(v, 4))) * k; } } LUZ[n] = Math.exp(l / q); } // promedio logaritmico: las ventanas no mandan
     const t = new T.DataTexture(a, w, h, T.RGBAFormat, T.HalfFloatType); t.mapping = T.EquirectangularReflectionMapping; t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; ENVS[n] = pm.fromEquirectangular(t).texture; t.dispose();
   }
   pm.dispose();
 
   // materiales: la luz viene horneada; los pulidos suman reflejo con correccion de paralaje
-  const basico = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('lightMapTexel.rgb * lightMapIntensity * RECIPROCAL_PI', 'lightMapTexel.rgb * lightMapTexel.rgb * lightMapIntensity * RECIPROCAL_PI'); }; m.customProgramCacheKey = () => 'b'; return m; };
+  const basico = m => { m.dithering = true; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + BIC).replace('vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );', 'vec4 lightMapTexel = bic( lightMap, vLightMapUv );').replace('lightMapTexel.rgb * lightMapIntensity * RECIPROCAL_PI', 'lightMapTexel.rgb * lightMapTexel.rgb * lightMapIntensity * RECIPROCAL_PI'); }; m.customProgramCacheKey = () => 'b'; return m; };
   const pulido = (m, r, lm, ocl) => {
     const [x0, y0, x1, y1] = plano.cuartos[r][0], z0 = plano.cuartos[r][1], z1 = plano.cuartos[r][2], p = plano.sonda[r];
-    m.envMap = ENVS[r]; m.onBeforeCompile = s => {
+    m.envMap = ENVS[r]; m.dithering = true; m.onBeforeCompile = s => {
       Object.assign(s.uniforms, { uA: { value: new T.Vector3(x0, z0, y0) }, uB: { value: new T.Vector3(x1, z1, y1) }, uC: { value: new T.Vector3(p[0], z0 + 1.35, p[1]) }, uO: { value: ocl } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;uniform vec3 uA,uB,uC;uniform float uO;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;uniform vec3 uA,uB,uC;uniform float uO;' + BIC)
         .replace('#include <envmap_physical_pars_fragment>', T.ShaderChunk.envmap_physical_pars_fragment.replace('vec4 envMapColor = textureCubeUV( envMap, envMapRotation * reflectVec, roughness );',
           'vec3 q=clamp(vWP,uA+.01,uB-.01),e=max((uB-q)/reflectVec,(uA-q)/reflectVec);reflectVec=normalize(q+reflectVec*min(min(e.x,e.y),e.z)-uC);vec4 envMapColor=textureCubeUV(envMap,reflectVec,roughness);'))
-        .replace('#include <lights_fragment_maps>', `${lm ? 'vec4 lt=texture2D(lightMap,vLightMapUv);lt.rgb*=lt.rgb;irradiance+=lt.rgb*lightMapIntensity;float oc=mix(1.,clamp(sqrt(dot(lt.rgb,vec3(.33))*9.),.12,1.),uO);' : 'float oc=1.;'} radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*oc;`);
+        .replace('#include <lights_fragment_maps>', `${lm ? 'vec4 lt=bic(lightMap,vLightMapUv);lt.rgb*=lt.rgb;irradiance+=lt.rgb*lightMapIntensity;float oc=mix(1.,clamp(sqrt(dot(lt.rgb,vec3(.33))*9.),.12,1.),uO);' : 'float oc=1.;'} radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*oc;`);
     }; m.customProgramCacheKey = () => 'p' + lm; return m; };
   const mats = {};
   const material = (n, r, g) => {
     const k = n + r + g; if (mats[k]) return mats[k]; const d = plano.mats[n], c = new T.Color(d.c), lm = !d.nolm, o = { color: c }; if (d.map) o.map = textura(d.map, d.s, true); if (lm) { o.lightMap = luz[g]; o.lightMapIntensity = PI * LM; } if (d.side) o.side = T.DoubleSide; let m;
-    if (n === 'vidrio') m = pulido(new T.MeshStandardMaterial({ color: 0xe6f0ef, metalness: 1, roughness: .02, transparent: true, opacity: .05, depthWrite: false, side: T.DoubleSide }), r, 0, 0);
-    else if (d.unlit) { m = new T.MeshBasicMaterial(o); if (n === 'foco') m.color.multiplyScalar(5); if (n === 'esm_int') { m.transparent = true; m.opacity = .9; m.side = T.DoubleSide; } if (n === 'esmerilado') { m.color.multiplyScalar(1.9); m.transparent = true; m.opacity = .94; m.side = T.DoubleSide; } }
+    if (n === 'afuera') { m = new T.MeshBasicMaterial({ map: calle, dithering: true }); m.onBeforeCompile = s => { s.uniforms.uF = uF; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uF;').replace('#include <map_fragment>', `vec4 af=texture2D(map,vMapUv);diffuseColor.rgb=af.rgb*af.rgb*vec3(1.06,1.,.92)*${FONDO}.*uF;`); }; m.customProgramCacheKey = () => 'af'; }
+    else if (n === 'reja') { m = new T.MeshBasicMaterial(o); m.onBeforeCompile = s => { s.uniforms.uF = uF; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vN;').replace('#include <project_vertex>', '#include <project_vertex>\nvN=normal;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uF;varying vec3 vN;').replace('#include <color_fragment>', `diffuseColor.rgb*=mix(.62,1.,abs(normalize(vN).z))*uF*${(1.05 / FUERA).toFixed(3)};`); }; m.customProgramCacheKey = () => 'rj'; }
+    else if (n === 'vidrio') m = pulido(new T.MeshStandardMaterial({ color: 0xe6f0ef, metalness: 1, roughness: .02, transparent: true, opacity: .05, depthWrite: false, side: T.DoubleSide }), r, 0, 0);
+    else if (d.unlit) { m = new T.MeshBasicMaterial(o); if (n === 'foco') m.color.multiplyScalar(5); if (n === 'esm_int') { m.transparent = true; m.opacity = .9; m.side = T.DoubleSide; } if (n.startsWith('esmerilado') && n !== 'esmerilado2') { m.color.multiplyScalar(1.9); m.transparent = true; m.opacity = .94; m.side = T.DoubleSide; }
+      if (n === 'esmerilado_r') { m.opacity = .97; m.onBeforeCompile = s => { // vidrio de la cocina: la reja de afuera se adivina como sombra suave
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <color_fragment>', 'float ub=(length(vec2(vWP.x-.159,vWP.z-4.4363))-.60)/.19917,fb=abs(fract(ub+.5)-.5)*.19917;diffuseColor.rgb*=1.-.13*exp(-fb*fb/.00055);diffuseColor.rgb*=mix(.80,1.06,smoothstep(.55,2.1,vWP.y));'); }; } }
     else if (n === 'persiana') { m = new T.MeshBasicMaterial(o); m.color.multiplyScalar(.95); }
     else if (n === 'cortina') { m = new T.MeshBasicMaterial(o); m.transparent = true; m.opacity = .84; m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vN;').replace('#include <project_vertex>', '#include <project_vertex>\nvN=normal;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vN;').replace('#include <color_fragment>', 'float cf=abs(normalize(vN).z);diffuseColor.rgb*=mix(.40,.98,cf*cf);diffuseColor.a*=mix(1.15,.92,cf);'); }; }
     else if (d.env) { if (d.n) o.normalMap = textura(d.n, d.s); if (d.rm) o.roughnessMap = textura(d.rm, d.s); m = pulido(new T.MeshStandardMaterial({ ...o, roughness: d.r, metalness: d.m || 0 }), r, 1, d.m ? 0 : 1); }
@@ -84,12 +97,18 @@ async function cargar() {
   uni.amoblar = async (si, avisa) => { if (si && !GR.mueb0) { await baja(plano.pesosM, avisa); ponLuz(['shell0m', 'shell1m', 'mueb0', 'mueb1']); arma(1); }
     for (const g of ['mueb0', 'mueb1', 'nolmM']) if (GR[g]) GR[g].visible = si; for (const g of ['shell0', 'shell1']) for (const m of GR[g].children) if (m.material.lightMap) m.material.lightMap = luz[si ? g + 'm' : g]; };
 
-  // vista exterior
-  const cielo = (n, w) => { const t = new T.Texture(F[`luz/${n}.webp`]); t.wrapS = w; t.generateMipmaps = false; t.minFilter = T.LinearFilter; t.needsUpdate = true; return { value: t }; };
-  uni.cielo = new T.Mesh(new T.SphereGeometry(80, 48, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { t: cielo('fondo', T.RepeatWrapping), v: cielo('vista', T.ClampToEdgeWrapping) }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform sampler2D t,v;varying vec3 d;vec3 s(vec2 u){vec3 c=texture2D(t,u).rgb;return c*c;}void main(){vec3 n=normalize(d);float el=degrees(asin(n.y)),az=degrees(atan(-n.x,n.z));vec2 u=vec2(atan(n.z,n.x)*.15915494+.75,el/180.+.5);vec2 e=vec2(.0009,.0018);vec3 c=(s(u)*2.+s(u+e)+s(u-e))/4.;
-      vec2 q=vec2((az+80.)/240.,(el+30.)/64.);vec3 k=texture2D(v,clamp(q,0.,1.)).rgb;c=mix(c,k*k,smoothstep(-80.,-70.,az)*smoothstep(160.,150.,az)*smoothstep(-30.,-26.,el)*smoothstep(34.,28.,el));
-      c=mix(c,vec3(dot(c,vec3(.33))),.12);c=mix(c*1.12,vec3(.26,.265,.27),.22*smoothstep(12.,0.,el));gl_FragColor=vec4(c*${FONDO}.*.85,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` })); uni.cielo.renderOrder = -1; esc.add(uni.cielo);
+  // vista exterior: dos panoramas con su distancia, para que la calle se mueva como debe al caminar; arriba, el cielo
+  const cielo = (n, w) => { const t = new T.Texture(F[`luz/${n}.webp`]); t.wrapS = w; t.generateMipmaps = false; t.minFilter = T.LinearFilter; t.needsUpdate = true; return { value: t }; }, B = T.ClampToEdgeWrapping;
+  uni.cielo = new T.Mesh(new T.SphereGeometry(80, 48, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { t: cielo('fondo', T.RepeatWrapping), v: cielo('vista', B), vd: cielo('vista_d', B), w: cielo('oeste', B), wd: cielo('oeste_d', B), uF, uCam }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform sampler2D t,v,vd,w,wd;uniform vec3 uCam;uniform float uF;varying vec3 d;
+      vec2 an(vec3 n){return degrees(vec2(atan(-n.x,n.z),asin(clamp(n.y,-1.,1.))));}
+      vec2 uv(vec3 n,vec4 r){vec2 q=an(n);if(r.x>0.&&q.x<0.)q.x+=360.;return (q-r.xy)/r.zw;}
+      vec2 sigue(sampler2D m,vec3 n,vec3 c,vec4 r){vec3 o=uCam-c,p=n;float b=dot(o,n),c2=dot(o,o);for(int i=0;i<6;i++){float k=texture2D(m,clamp(uv(p,r),0.,1.)).r,l=min(900.,4./max(k*k,.004));p=normalize(o+n*(-b+sqrt(max(0.,b*b-c2+l*l))));}return uv(p,r);}
+      float marco(vec2 q){vec2 e=smoothstep(vec2(0.),vec2(.05,.06),q)*smoothstep(vec2(1.),vec2(.95,.94),q);return e.x*e.y;}
+      void main(){vec3 n=normalize(d);vec2 a=vec2(atan(n.z,n.x)*.15915494+.75,asin(n.y)*.31830989+.5);vec3 c=texture2D(t,a).rgb;
+      float s=(-.05-uCam.x)/n.x,y=uCam.z+n.z*s;bool lado=n.x<0.&&y<4.45;vec4 r=lado?vec4(15.,-52.,150.,82.):vec4(-80.,-36.,160.,54.);
+      vec2 q=lado?sigue(wd,n,vec3(-.75,4.4,3.1),r):sigue(vd,n,vec3(5.,3.2,6.8),r);vec2 g=clamp(q,0.,1.);vec3 k=lado?texture2D(w,g).rgb:texture2D(v,g).rgb;c=mix(c,k,marco(q));
+      gl_FragColor=vec4(c*c*vec3(1.06,1.,.92)*${FONDO}.*uF,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` })); uni.cielo.renderOrder = -1; esc.add(uni.cielo);
 
   // tapas del corte para la maqueta
   uni.capas = [0, 1].map(k => { const p = [], y = CORTE[k] - .001, q = (a, b, c, d) => p.push(...a, ...c, ...b, ...a, ...d, ...c); for (const [x0, y0, x1, y1] of [...plano.capas[k], ...(k ? [] : [[6.71, .144, 7.10, 1.274]])]) { const e = .006; q([x0 - e, y, y0 - e], [x1 + e, y, y0 - e], [x1 + e, y, y1 + e], [x0 - e, y, y1 + e]); } // se enciman un poco para no dejar rendijas
@@ -149,10 +168,14 @@ const ORDEN = [0, 1, 3, 4, 5, 2, 6, 11, 7, 8, 9, 10];
 function guiar() { if (guia) { parar(); return; } if (maq.on) caminar(); guia = { n: 0, t: 0 }; txGuia(); pasoGuia(); }
 function pasoGuia() { if (!guia) return; if (guia.n >= ORDEN.length) { parar(); return; } guia.t = 0; const i = sitio = ORDEN[guia.n++], [, x, y, k, r, , m] = V[i], g = guia; ir(x, y, nivelDe(x, y, k), r * PI / 180, () => { if (guia === g) guia.t = performance.now() + 2600; }, m); }
 
+// ---------- exposicion: el ojo se acostumbra a la luz de cada ambiente ----------
+let expo = 1.45; const CUARTO = { 'Entrada': 'sala', 'Sala': 'sala', 'Escalera': 'sala', 'Cocina': 'cocina', 'Patio lavandería': 'patio', 'Baño de visita': 'bano1', 'Pasillo': 'hall', 'Dormitorio 1': 'dorm1', 'Baño dormitorio 1': 'bano3', 'Dormitorio 2': 'dorm2', 'Dormitorio 3': 'dorm3', 'Baño del pasillo': 'bano2' };
+const expoDe = () => { const l = LUZ[nivel() && zona() === 'Escalera' ? 'hall' : CUARTO[zona()]]; return l ? max(1.3, min(3.7, 2.6 * (EXPO0 / l) ** .75)) : expo; }, EXPO0 = .15;
+
 // ---------- vistas ----------
 function caminar() { maq.on = false; document.body.classList.remove('maqueta', 'inicio'); $('bCaminar').ariaPressed = true; $('bMaqueta').ariaPressed = false; modo(); lz.focus({ preventScroll: true }); }
 function maqueta(p) { parar(); maq.on = true; if (p != null) maq.piso = p; document.body.classList.add('maqueta'); $('bCaminar').ariaPressed = false; $('bMaqueta').ariaPressed = true; $('bPiso1').ariaPressed = !maq.piso; $('bPiso2').ariaPressed = !!maq.piso; modo(); }
-function modo() { const m = maq.on; R.clippingPlanes = m ? [new T.Plane(new T.Vector3(0, -1, 0), CORTE[maq.piso])] : []; uni.capas.forEach((c, i) => c.visible = m && i === maq.piso); uni.cielo.visible = GR.fuera.visible = !m; uni.base.visible = m && !maq.piso; for (const e of espejos) e.visible = !m; esc.background = new T.Color(oscuro() ? '#22282b' : '#dfe5e6'); R.toneMappingExposure = m ? .92 : 1.45; uni.marca.visible = false; sucio = 3; }
+function modo() { const m = maq.on; R.clippingPlanes = m ? [new T.Plane(new T.Vector3(0, -1, 0), CORTE[maq.piso])] : []; uni.capas.forEach((c, i) => c.visible = m && i === maq.piso); uni.cielo.visible = GR.calle.visible = !m; uni.base.visible = m && !maq.piso; for (const e of espejos) e.visible = !m; esc.background = new T.Color(oscuro() ? '#22282b' : '#dfe5e6'); expo = m ? .92 : expoDe(); R.toneMappingExposure = expo; uni.marca.visible = false; sucio = 3; }
 let W = 1, HH = 1; function medir() { W = innerWidth; HH = innerHeight; R.setSize(W, HH, false); sucio = 3; mapaBase(); txGuia(); }
 
 // ---------- plano pequeño ----------
@@ -197,10 +220,10 @@ function cuadro(t) {
       mov = true; }
     if (guia?.t) { if (!quieto) { yo.r += dt * .10 * (guia.n % 2 ? 1 : -1); mov = true; } if (t > guia.t) { guia.t = 0; pasoGuia(); } }
     const dz = yo.z - yo.ojo; if (abs(dz) > .0005) { yo.ojo += dz * (1 - Math.exp(-dt * 9)); mov = true; } }
-  { const a = !maq.on && nomb?.startsWith('Baño') ? 1.3 : 1; if (abs(a - ancho) > .002) { ancho += (a - ancho) * min(1, dt * 3); mov = true; } } if (mov) sucio = 3; if (sucio <= 0) return; sucio--;
+  { const a = !maq.on && nomb?.startsWith('Baño') ? 1.3 : 1; if (abs(a - ancho) > .002) { ancho += (a - ancho) * min(1, dt * 3); mov = true; } } if (!maq.on) { const e = expoDe(); if (abs(e - expo) > .004) { expo += (e - expo) * min(1, dt * 1.8); R.toneMappingExposure = expo; mov = true; } uF.value = FUERA * 1.45 / expo; } if (mov) sucio = 3; if (sucio <= 0) return; sucio--;
   const as = W / HH; cam.aspect = as; { const n = maq.on ? 2 : .04; if (cam.near !== n) { cam.near = n; cam.far = maq.on ? 140 : 200; } }
   if (maq.on) { const y = maq.piso ? 3.1 : 0, ini = document.body.classList.contains('inicio'), sa = abs(sin(maq.a)), ca = abs(cos(maq.a)), tg = Math.tan(19 * PI / 180), D = maq.d * (ini ? as > 1 ? 1.5 : 1.25 : as > 1 ? 1.13 : 1) * (2.2 + 1.06 * max((5.2 * sa + 3.7 * ca) / (tg * as), (5.2 * ca + 3.7 * sa) * sin(maq.e) / tg)); cam.fov = 38; const cx = maq.piso ? 5.3 : 4.9, cz = maq.piso ? 3.5 : 3.0; cam.position.set(cx + cos(maq.a) * cos(maq.e) * D, y + sin(maq.e) * D, cz + sin(maq.a) * cos(maq.e) * D); cam.lookAt(cx, y, cz); if (ini) cam.setViewOffset(W, HH, 0, HH * .2, W, HH); else cam.clearViewOffset(); }
-  else { cam.clearViewOffset(); cam.fov = min(88, 2 * Math.atan(Math.tan((as > 1 ? 62 : 74) * PI / 360) * zoom * ancho) * 180 / PI); cam.position.set(yo.x, yo.ojo + 1.58, yo.y); cam.lookAt(yo.x + cos(yo.r) * cos(yo.p), yo.ojo + 1.58 + sin(yo.p), yo.y + sin(yo.r) * cos(yo.p)); uni.cielo.position.copy(cam.position); for (const e of espejos) e.visible = abs(e.position.y - cam.position.y) < 1.2 && e.userData.p.some(q => ve(yo.x, yo.y, q[0], q[1], cam.position.y)); }
+  else { cam.clearViewOffset(); cam.fov = min(88, 2 * Math.atan(Math.tan((as > 1 ? 62 : 74) * PI / 360) * zoom * ancho) * 180 / PI); cam.position.set(yo.x, yo.ojo + 1.58, yo.y); cam.lookAt(yo.x + cos(yo.r) * cos(yo.p), yo.ojo + 1.58 + sin(yo.p), yo.y + sin(yo.r) * cos(yo.p)); uni.cielo.position.copy(cam.position); uCam.value.copy(cam.position); for (const e of espejos) e.visible = abs(e.position.y - cam.position.y) < 1.2 && e.userData.p.some(q => ve(yo.x, yo.y, q[0], q[1], cam.position.y)); }
   cam.updateProjectionMatrix(); R.render(esc, cam); mapa(); rotulo();
   if (mov && real > 34 && real < 400) { if (++lento > 25 && R.getPixelRatio() > 1) { R.setPixelRatio(max(1, R.getPixelRatio() - .35)); lento = 0; medir(); } } else if (lento > 0) lento -= .5; }
 function rotulo() { const n = maq.on ? (maq.piso ? 'Segundo piso' : 'Primer piso') : zona(); if (n === nomb) return; nomb = n; const v = V.find(a => a[0] === n), ar = v && plano.areas[v[5]]; $('nombre').textContent = n || 'Dúplex 1'; $('detalle').textContent = maq.on ? 'Toca un ambiente para entrar' : ar ? `${v[5] === n || n.startsWith('Baño') ? '' : v[5] + ', '}${ar.toLocaleString('es-PE')} m² aprox.` : 'Dúplex 1';
@@ -222,5 +245,5 @@ try {
   $('bEntrar').onclick = caminar; $('bEntrarGuia').onclick = () => { caminar(); guiar(); };
   bar.classList.add('listo'); $('bEntrar').disabled = $('bEntrarGuia').disabled = false;
   const h = window.claude?.hot, e = h?.data; if (e?.yo) { Object.assign(yo, e.yo); caminar(); } h?.snapshot?.(() => document.body.classList.contains('inicio') ? {} : { yo: { x: yo.x, y: yo.y, z: yo.z, r: yo.r, p: yo.p, ojo: yo.z } });
-  requestAnimationFrame(cuadro); window.__rec = { amoblar, maq, GR, nivelDe, cam, ruta, libre, suelo, alturas, yo, nodos, ir, V, cerca, viaje: () => viaje, info: () => R.info.render };
+  requestAnimationFrame(cuadro); window.__rec = { LUZ, uF, R, expo: () => expo, amoblar, maq, GR, nivelDe, cam, ruta, libre, suelo, alturas, yo, nodos, ir, V, cerca, viaje: () => viaje, info: () => R.info.render };
 } catch (e) { console.error(e); bar.lastElementChild.textContent = R ? 'No se pudo cargar el modelo. Revisa tu conexión y vuelve a abrir la página.' : 'Este navegador no puede mostrar gráficos 3D. Prueba con Chrome, Safari o Edge actualizados.'; }

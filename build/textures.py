@@ -20,7 +20,7 @@ def normal(h, name, k):
     n = np.dstack([-dx, dy, np.ones_like(h)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
     save(n*.5+.5, name, 90)
 
-# ---------- laminado oscuro de la sala: tablillas 6.4 x 38.4 cm, textura de 1.536 m ----------
+# ---------- laminado oscuro ----------
 N = 2048
 wood = np.asarray(Image.open(src).convert('RGB')).astype(float)/255
 rows = [(3,127),(133,261),(267,390),(396,516),(522,645),(651,770),(776,897),(903,1021)]
@@ -49,9 +49,32 @@ def tablillas(n, filas, por, base, rojo, var, junta, seed, off=(0, .5, .25, .75,
             else: j[0] = junta
             alb[y0:y1, xs] *= j[..., None]; h[y0:y1, xs] = hh
     return alb, h
-a, h = tablillas(N, 24, 4, (.215, .148, .130), (.300, .182, .148), .17, .74, 5); save(a, 'laminado', 84)
-h = np.asarray(Image.fromarray((h*200).astype('uint8')).resize((1024, 1024), Image.BOX)).astype(float)/200; normal(h, 'laminado_n', .5)
-a, h = tablillas(512, 14, 3, (.40, .205, .160), (.52, .275, .210), .11, .80, 8); save(a, 'tina', 88)
+def laminado(n=2592, filas=12, seed=5):
+    """piso de tablas de tres tiras (6.4 x 38.4 cm cada tira): 2.304 m; unas tiras casi negras y otras marrones, y ranura entre tablas"""
+    r_ = np.random.default_rng(seed); alb = np.zeros((n, n, 3)); h = np.ones((n, n)); hf = n//filas//3; L = n//6; T = n//2
+    pal = [((.150, .116, .106), .30), ((.292, .194, .158), .48), ((.352, .238, .190), .22)]; w = np.cumsum([q[1] for q in pal]); ult = {}
+    for f in range(filas):
+        o = int(r_.integers(0, 12)*n/24+(f % 2)*n/9)
+        for c in range(2):
+            cortes = r_.permutation(3)
+            for t in range(3):
+                y0 = (f*3+t)*hf; xs0 = [0]+[k for k in (int(L*(cortes[t]/3+i)) for i in range(4)) if 60 < k < T-60]+[T]
+                for a, b in zip(xs0, xs0[1:]):
+                    for _ in range(4):
+                        k = int(np.searchsorted(w, r_.random()))
+                        if ult.get((t, k)) != a//200: break
+                    ult[t, k] = a//200; p = patches[r_.integers(len(patches))]
+                    if r_.random() < .5: p = p[:, ::-1]
+                    if r_.random() < .5: p = p[::-1]
+                    im = np.asarray(Image.fromarray((p*255).astype('uint8')).resize((L+2, hf), Image.LANCZOS)).astype(float)/255; g = im.mean(2, keepdims=True); g = ((g-g.mean())/max(g.std(), .01))[:, :b-a]
+                    col = np.array(pal[k][0])*np.exp(r_.normal()*.10)*(1+np.clip(g, -2.5, 2.5)*(.17 if k else .13)); m = np.ones((hf, b-a)); m[0] = .80; m[:, 0] = .74
+                    xs = (np.arange(a, b)+o+c*T) % n; alb[y0:y0+hf, xs] = col*m[..., None]; h[y0:y0+hf, xs] = 1+np.clip(g[..., 0], -2, 2)*.03
+            for q, v in ((0, .35), (1, .30), (2, .62), (-1, .72)):   # ranura entre tablas
+                yy = (f*3*hf+q) % n; h[yy] = np.minimum(h[yy], v); alb[yy] *= .62 if q in (0, 1) else .85; xx = (o+c*T+q) % n; alb[f*3*hf:(f+1)*3*hf, xx] *= .62 if q in (0, 1) else .85; h[f*3*hf:(f+1)*3*hf, xx] = np.minimum(h[f*3*hf:(f+1)*3*hf, xx], v)
+    return np.clip(alb, 0, 1), h
+a, h = laminado(); save(a, 'laminado', 85)
+h = np.asarray(Image.fromarray((h*200).astype('uint8')).resize((1296, 1296), Image.BOX)).astype(float)/200; normal(h, 'laminado_n', .7)
+a, h = tablillas(512, 14, 3, (.415, .200, .170), (.525, .272, .232), .10, .84, 8); a[:, :3] = (.74, .60, .54); save(a, 'tina', 88)
 
 # ---------- porcelanatos y mayolicas ----------
 def tiles(n, nx, ny, base, grout, g, name, mott, seed, veins=0, nk=0, sp=0, q=88):

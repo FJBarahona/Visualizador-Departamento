@@ -1,6 +1,6 @@
 {
  "muro": {
-  "c": "#ecdecf",
+  "c": "#ecdece",
   "r": 0.95
  },
  "techo": {
@@ -196,32 +196,6 @@
   "unlit": 1,
   "glow": 1.6
  },
- "calle": {
-  "c": "#b9b5ae",
-  "nolm": 1,
-  "unlit": 1
- },
- "vereda": {
-  "c": "#d6d2ca",
-  "nolm": 1,
-  "unlit": 1
- },
- "fach1": {
-  "c": "#e8dcc8",
-  "r": 0.95
- },
- "fach2": {
-  "c": "#d8c3a8",
-  "r": 0.95
- },
- "fach3": {
-  "c": "#c9cfcf",
-  "r": 0.95
- },
- "follaje": {
-  "c": "#6d7d5c",
-  "r": 0.9
- },
  "corte": {
   "c": "#2f3337",
   "nolm": 1,
@@ -231,7 +205,7 @@
   "c": "#ffffff",
   "map": "laminado",
   "n": "laminado_n",
-  "s": 1.536,
+  "s": 2.304,
   "r": 0.36,
   "env": 1
  },
@@ -370,23 +344,6 @@
   "nolm": 1,
   "unlit": 1
  },
- "baranda": {
-  "c": "#7d5a48",
-  "nolm": 1,
-  "unlit": 1
- },
- "poste": {
-  "c": "#b7b2a8",
-  "nolm": 1,
-  "unlit": 1
- },
- "terraza": {
-  "c": "#aaa59c",
-  "map": "cemento",
-  "s": 2.0,
-  "nolm": 1,
-  "unlit": 1
- },
  "porc_liso": {
   "c": "#ddd5c6",
   "r": 0.14,
@@ -481,9 +438,22 @@
   "r": 0.6
  },
  "platina": {
-  "c": "#c4c5c9",
-  "r": 0.3,
-  "m": 0.55,
+  "c": "#cfd0d2",
+  "r": 0.34,
+  "m": 0.45,
   "env": 1
+ },
+ "esmerilado_r": {
+  "c": "#eef4f4",
+  "r": 0.4,
+  "glass": 0.85,
+  "nolm": 1,
+  "unlit": 1
+ },
+ "afuera": {
+  "c": "#ffffff",
+  "nolm": 1,
+  "unlit": 1,
+  "foto": "calle"
  }
 }
