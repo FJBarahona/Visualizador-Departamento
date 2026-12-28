@@ -2,10 +2,11 @@
 import * as T from 'three';
 const $ = id => document.getElementById(id), { PI, min, max, abs, hypot, sin, cos, atan2, sqrt } = Math;
 const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const LM = 6, ENV = 16, FONDO = 8, FUERA = .55;              // escalas de la luz horneada (raiz cuadrada en 8 bits)
+const LM = 6, ENV = 16, FONDO = 8, FUERA = .95;              // escalas de la luz horneada (raiz cuadrada en 8 bits)
 
 // La vista con muebles esta lista pero oculta: con true vuelven a salir los botones Vacío y Amoblado
 const MUEBLES = false; for (const e of document.querySelectorAll('[data-muebles]')) e.hidden = !MUEBLES;
+const FOTOS = false; for (const e of document.querySelectorAll('[data-fotos]')) e.hidden = !FOTOS;   // la vista de afuera hecha con fotos queda guardada y sin boton: con true vuelve a salir
 
 // ---------- celular: menos memoria, y volver al mismo sitio si el telefono recarga la pagina ----------
 const TACTIL = matchMedia('(pointer:coarse)').matches; document.documentElement.classList.toggle('tactil', TACTIL);
@@ -44,7 +45,7 @@ let R; const ENVS = {}, GR = {}, uni = {}, espejos = [];
 
 function oscuro() { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches; }
 
-T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace('color *= toneMappingExposure;\n\tcolor = LINEAR_SRGB_TO_LINEAR_REC2020 * color;', 'color *= toneMappingExposure * vec3( .95, 1., 1.09 );\n\tcolor = LINEAR_SRGB_TO_LINEAR_REC2020 * color;').replace('color = agxDefaultContrastApprox( color );', 'color = agxDefaultContrastApprox( color );\ncolor = pow( max( color, vec3( 0. ) ), vec3( 1.22 ) );color = mix( vec3( dot( color, vec3( .2126, .7152, .0722 ) ) ), color, 1.12 );'); // un poco mas de contraste
+T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace('color *= toneMappingExposure;\n\tcolor = LINEAR_SRGB_TO_LINEAR_REC2020 * color;', 'color *= toneMappingExposure * vec3( 1., 1., 1.03 );\n\tcolor = LINEAR_SRGB_TO_LINEAR_REC2020 * color;').replace('color = agxDefaultContrastApprox( color );', 'color = agxDefaultContrastApprox( color );\ncolor = pow( max( color, vec3( 0. ) ), vec3( 1.42 ) ) * .968 + .032;color = mix( vec3( dot( color, vec3( .2126, .7152, .0722 ) ) ), color, 1.14 );'); // un poco mas de contraste
 
 // la luz horneada se lee con un filtro bicubico: asi no se notan los cuadros de la textura
 const BIC = `vec4 bic(sampler2D t,vec2 u){vec2 s=vec2(textureSize(t,0)),p=u*s-.5,f=fract(p);p-=f;vec2 a=1.-f,f2=f*f,w0=a*a*a/6.,w1=2./3.-f2+.5*f2*f,w3=f2*f/6.,w2=1.-w0-w1-w3,g0=w0+w1,g1=w2+w3,h0=(p+w1/g0-.5)/s,h1=(p+w3/g1+1.5)/s;
@@ -99,7 +100,8 @@ async function cargar() {
     if (n === 'afuera') { m = new T.MeshBasicMaterial({ map: calle, dithering: true }); m.onBeforeCompile = s => { s.uniforms.uF = uF; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uF;').replace('#include <map_fragment>', `vec4 af=texture2D(map,vMapUv);diffuseColor.rgb=af.rgb*af.rgb*vec3(1.06,1.,.92)*${FONDO}.*uF;`); }; m.customProgramCacheKey = () => 'af'; }
     else if (n === 'reja') { m = new T.MeshBasicMaterial(o); m.onBeforeCompile = s => { s.uniforms.uF = uF; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vN;').replace('#include <project_vertex>', '#include <project_vertex>\nvN=normal;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uF;varying vec3 vN;').replace('#include <color_fragment>', `diffuseColor.rgb*=mix(.62,1.,abs(normalize(vN).z))*uF*${(1.05 / FUERA).toFixed(3)};`); }; m.customProgramCacheKey = () => 'rj'; }
     else if (n === 'vidrio') m = pulido(new T.MeshStandardMaterial({ color: 0xe6f0ef, metalness: 1, roughness: .02, transparent: true, opacity: .05, depthWrite: false, side: T.DoubleSide }), r, 0, 0);
-    else if (d.unlit) { m = new T.MeshBasicMaterial(o); if (n === 'foco') m.color.multiplyScalar(5); if (n === 'esm_int') { m.transparent = true; m.opacity = .9; m.side = T.DoubleSide; } if (n.startsWith('esmerilado') && n !== 'esmerilado2') { m.color.multiplyScalar(1.9); m.transparent = true; m.opacity = .94; m.side = T.DoubleSide; }
+    else if (n.startsWith('esm_')) m = pulido(new T.MeshStandardMaterial({ color: 0, emissive: d.c, roughness: d.r, transparent: true, opacity: .93, side: T.DoubleSide }), r, 0, 0);   // vidrio pavonado de las puertas
+    else if (d.unlit) { m = new T.MeshBasicMaterial(o); if (n === 'foco') m.color.multiplyScalar(5); if (n === 'esmerilado2') m.color.multiplyScalar(1.6); else if (n.startsWith('esmerilado')) { m.color.multiplyScalar(3.4); m.transparent = true; m.opacity = .985; m.side = T.DoubleSide; }
       if (n === 'esmerilado_r') { m.opacity = .97; m.onBeforeCompile = s => { // vidrio de la cocina: la reja de afuera se adivina como sombra suave
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <color_fragment>', 'float ub=(length(vec2(vWP.x-.159,vWP.z-4.4363))-.60)/.19917,fb=abs(fract(ub+.5)-.5)*.19917;diffuseColor.rgb*=1.-.13*exp(-fb*fb/.00055);diffuseColor.rgb*=mix(.80,1.06,smoothstep(.55,2.1,vWP.y));'); }; } }
@@ -220,7 +222,7 @@ function pasoGuia() { if (!guia) return; zoom = 1; if (guia.n >= ORDEN.length) {
 
 // ---------- exposicion: el ojo se acostumbra a la luz de cada ambiente ----------
 let expo = 1.45; const CUARTO = { 'Entrada': 'sala', 'Sala': 'sala', 'Escalera': 'sala', 'Cocina': 'cocina', 'Patio lavandería': 'patio', 'Baño de visita': 'bano1', 'Pasillo': 'hall', 'Dormitorio 1': 'dorm1', 'Baño dormitorio 1': 'bano3', 'Dormitorio 2': 'dorm2', 'Dormitorio 3': 'dorm3', 'Baño del pasillo': 'bano2' };
-const expoDe = () => { const l = LUZ[nivel() && zona() === 'Escalera' ? 'hall' : CUARTO[zona()]]; return l ? max(1.3, min(3.7, 2.6 * (EXPO0 / l) ** .75)) : expo; }, EXPO0 = .15;
+const expoDe = () => { const l = LUZ[nivel() && zona() === 'Escalera' ? 'hall' : CUARTO[zona()]]; return l ? max(.9, min(3.4, 1.8 * (EXPO0 / l) ** .75)) : expo; }, EXPO0 = .15;
 
 // ---------- vistas ----------
 function caminar() { maq.on = false; zoom = 1; document.body.classList.remove('maqueta', 'inicio'); $('bCaminar').ariaPressed = true; $('bMaqueta').ariaPressed = false; modo(); lz.focus({ preventScroll: true }); }
@@ -349,7 +351,7 @@ try {
   const vuelve = q => { Object.assign(yo, q); if (!libre(yo.x, yo.y, yo.z, .15)) { const n = cerca(yo.x, yo.y, yo.z); Object.assign(yo, { x: n.i * PASO, y: n.j * PASO, z: n.z, ojo: n.z }); } caminar(); };
   const h = window.claude?.hot, e = h?.data; if (e?.yo) vuelve(e.yo); else if (recarga && antes.yo) { vuelve(antes.yo); if (antes.maq) maqueta(antes.piso); if (MUEBLES && antes.am && !cayo) amoblar(true); }
   foto = () => ({ maq: maq.on, piso: maq.piso, am: amoblado, fo: conFotos, yo: document.body.classList.contains('inicio') ? null : { x: yo.x, y: yo.y, z: yo.z, r: yo.r, p: yo.p, ojo: yo.z } });
-  if (location.hash === '#fotos' && !cayo || recarga && antes.fo && !cayo) afuera(true);   // el enlace terminado en #fotos abre directo esa vista
+  if (FOTOS && !cayo && (location.hash === '#fotos' || recarga && antes.fo)) afuera(true);   // el enlace terminado en #fotos abre directo esa vista
   // si el telefono le quita la tarjeta grafica a la pagina, se vuelve a abrir en el mismo sitio
   lz.addEventListener('webglcontextlost', e => { e.preventDefault(); $('pausa').hidden = false; const otra = () => { cuida(false); location.reload(); }; $('bSeguir').onclick = otra; if (document.hidden) { addEventListener('visibilitychange', () => { if (!document.hidden) otra(); }); return; } if (fallas === 2 && performance.now() < 3e4) return; fallas = min(2, fallas + 1); otra(); });   // si ni asi alcanza, espera a que toquen Continuar
  h?.snapshot?.(() => document.body.classList.contains('inicio') ? {} : { yo: { x: yo.x, y: yo.y, z: yo.z, r: yo.r, p: yo.p, ojo: yo.z } });

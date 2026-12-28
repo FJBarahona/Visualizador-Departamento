@@ -22,7 +22,7 @@
 
 ## Las dos vistas de afuera
 
-El botón «Vista de afuera» cambia entre **Modelo** (la calle en 3D, la de siempre y la que abre primero) y **Fotos** (la misma vista armada con fotos reales). El enlace terminado en `#fotos` abre directo la segunda.
+La página usa solo la calle en 3D. Hay otra, armada con fotos reales, que está lista pero oculta porque se veía rara: para mostrar el botón que cambia entre las dos, poner `FOTOS = true` al inicio de `web/app.js`. `subir.py` no la sube mientras esté oculta.
 
 La de fotos une 12 fotos en dos panoramas, uno de la calle (`foto_f`) y otro del costado (`foto_o`), puestos sobre una malla con la distancia real de cada cosa, para que se muevan bien al caminar. Lo que está parado delante (rejas, baranda, poste, faroles, juegos, dinosaurios) va recortado aparte en `foto_c`; los tres cables son 3D. Se borraron los carros, las personas, las placas y un anuncio con teléfono, y se rellenó lo que quedaba detrás. Las fotos y lo que sale de ellas no están en este repositorio.
 
@@ -32,11 +32,17 @@ En celular solo se queda en memoria la vista que se está usando; la de fotos se
 
 La vista amoblada está lista pero oculta: para mostrarla, poner `MUEBLES = true` al inicio de `web/app.js`.
 
+## Colores y luz
+
+Los colores de `materiales.json` se ajustaron comparando cada foto con el recorrido desde la misma cámara (cuánto más clara u oscura es cada cosa que la pared). `cb` es el color con que ese material rebota la luz al hornear, un poco más apagado que el que se ve.
+
+La luz es de día, con las lámparas casi apagadas, como en las fotos, y con el sol de tarde entrando por el costado al Dormitorio 1. `GAN` en `limpiar.py` la sube antes de pasarla a 8 bits.
+
 Hay dos juegos de luz: vacío (`shell0`, `shell1`, `furn0`, `furn1`) y amoblado (`shell0m`, `shell1m`, `mueb0`, `mueb1`). La página baja los muebles (`modelo_m.json`) solo cuando alguien toca Amoblado.
 
 En celular la página usa las texturas reducidas de `web/movil/` (las crea `ligero.py`), abre las imágenes de una en una y recuerda dónde estabas: si el teléfono la cierra por memoria, vuelve al mismo cuarto con menos calidad. Cada puerta tiene un letrero que se toca para ir a ese cuarto; con el círculo se avanza y se gira usando un solo pulgar.
 
-`hornear.py repaso` recalcula con muchas más muestras los roperos y los rincones oscuros, donde el ruido dejaba manchas. `todo.sh` ya lo incluye.
+`hornear.py repaso` recalcula con muchas más muestras los roperos y los rincones oscuros, donde el ruido dejaba manchas. `todo.sh` ya lo incluye. Con `bash todo.sh python dentro` se hornea solo el departamento vacío, si lo de afuera no cambió.
 
 Para subir la página a Vercel: `VERCEL_TOKEN=... python build/subir.py <proyecto> <dirección>`. Sin clave: `python build/subir.py zip recorrido.zip` y soltar el archivo en vercel.com/drop.
 

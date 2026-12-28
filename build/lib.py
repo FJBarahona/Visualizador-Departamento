@@ -22,17 +22,17 @@ def mat(name):
         uv = N.new('ShaderNodeUVMap'); uv.uv_map = 'uv0'
         mp = N.new('ShaderNodeMapping'); s = 1/d['s']; mp.inputs['Scale'].default_value = (s, s, 1)
         im = N.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(f'{TEX}/{d["map"]}.jpg', check_existing=True)
-        mul = N.new('ShaderNodeVectorMath'); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = lin(d['c'])[:3]
+        mul = N.new('ShaderNodeVectorMath'); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = lin(d.get('cb', d['c']))[:3]   # cb: color con que rebota la luz
         nt.links.new(uv.outputs[0], mp.inputs[0]); nt.links.new(mp.outputs[0], im.inputs[0]); nt.links.new(im.outputs[0], mul.inputs[0]); col = mul.outputs[0]
     def shader(t, key='Color'):
         s = N.new(t)
         if col: nt.links.new(col, s.inputs[key])
-        else: s.inputs[key].default_value = lin(d['c'])
+        else: s.inputs[key].default_value = lin(d.get('cb', d['c']))
         return s
     if name == 'vidrio': s = N.new('ShaderNodeBsdfTransparent'); s.inputs[0].default_value = (.93, .95, .95, 1)
     elif name in ('esmerilado', 'esmerilado_r'): s = N.new('ShaderNodeEmission'); s.inputs[0].default_value = (1, .98, .95, 1); s.inputs[1].default_value = 2.6; m.cycles.emission_sampling = 'FRONT_BACK'  # ventana que da afuera: se comporta como un panel de luz
     elif name == 'esmerilado2': s = N.new('ShaderNodeEmission'); s.inputs[0].default_value = lin(d['c']); s.inputs[1].default_value = 1.9; m.cycles.emission_sampling = 'FRONT_BACK'
-    elif name == 'esm_int': s = N.new('ShaderNodeBsdfTranslucent'); s.inputs[0].default_value = (.9, .93, .93, 1)
+    elif name.startswith('esm_'): s = N.new('ShaderNodeBsdfTranslucent'); s.inputs[0].default_value = (.9, .93, .93, 1)
     elif name == 'foco': s = N.new('ShaderNodeEmission'); s.inputs[0].default_value = (1, .9, .75, 1); s.inputs[1].default_value = 3
     elif d.get('m'): s = shader('ShaderNodeBsdfAnisotropic' if False else 'ShaderNodeBsdfGlossy'); s.inputs['Roughness'].default_value = d['r']
     elif d.get('trans'):  # telas y laminas que dejan pasar luz

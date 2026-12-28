@@ -83,7 +83,7 @@ if cmd == 'barrio':   # cambia solo lo de afuera (barrio.py) y deja el departame
     uv_piezas(bpy.data.objects['calle']); bpy.ops.wm.save_as_mainfile(filepath=f'{H}/escena_uv.blend'); print('BARRIO', round(time.time()-t0), 's'); sys.exit()
 
 bpy.ops.wm.open_mainfile(filepath=f'{H}/escena_uv.blend'); s = bpy.context.scene; c = s.cycles; s.render.engine = 'CYCLES'
-c.max_bounces = 9; c.diffuse_bounces = 8; c.glossy_bounces = 2; c.transparent_max_bounces = 8; c.caustics_reflective = False; c.caustics_refractive = False; c.sample_clamp_indirect = 6
+c.max_bounces = 9; c.diffuse_bounces = 8; c.glossy_bounces = 2; c.transparent_max_bounces = 8; c.caustics_reflective = False; c.caustics_refractive = False; c.sample_clamp_indirect = 2.5
 AMO = cmd == 'bake' and (sys.argv[-1] == 'm' or sys.argv[2] in MOB)
 for g in MOB:
     if g in bpy.data.objects: bpy.data.objects[g].hide_render = not AMO
@@ -93,6 +93,34 @@ def afuera():
     for l in bpy.data.objects:
         if l.type == 'LIGHT' and l.data.type == 'AREA' or l.name in ('nolm', 'nolmM'): l.hide_render = True
     return C_CALLE, C_OESTE
+def nodos(t, tipo):
+    """emision segun la direccion: de arriba llega cielo, de abajo suelo y casas"""
+    t.use_nodes = True; nt = t.node_tree; N = nt.nodes; N.clear(); g = N.new('ShaderNodeNewGeometry'); x = N.new('ShaderNodeSeparateXYZ'); m = N.new('ShaderNodeMapRange'); m.inputs[1].default_value = -1; e = N.new('ShaderNodeEmission'); o = N.new('ShaderNodeOutputLight' if tipo == 'luz' else 'ShaderNodeOutputMaterial')
+    k = N.new('ShaderNodeValToRGB'); q = k.color_ramp.elements; q[0].position = 0; q[0].color = (.80, .88, 1, 1); q[1].position = 1; q[1].color = (.36, .34, .31, 1)
+    for p, c_ in ((.36, (.95, .97, 1, 1)), (.44, (.84, .83, .82, 1)), (.50, (.46, .44, .41, 1))): w = q.new(p); w.color = c_
+    for a, b in ((g.outputs['Incoming'], x.inputs[0]), (x.outputs[2], m.inputs[0]), (m.outputs[0], k.inputs[0]), (k.outputs[0], e.inputs[0]), (e.outputs[0], o.inputs[0])): nt.links.new(a, b)
+    return e
+CIELO = 4.5   # cuanto brilla el cielo por una ventana
+def luces(modo):
+    """la luz de dia se hornea por partes, que asi sale limpia: 'cielo' (cada ventana es una fuente de luz, mas las lamparas), 'sol' y 'fuera' (el cielo abierto, solo para lo de afuera). 'sonda': todo junto, para los reflejos"""
+    global VT
+    if 'VT' not in globals():
+        VT = []
+        for l in [l for l in bpy.data.objects if l.type == 'LIGHT' and l.data.type == 'AREA' and l.data.cycles.is_portal]:
+            d = l.data = l.data.copy(); d.cycles.is_portal = False; w, h = d.size, d.size_y; d.color = (1, 1, 1); d.energy = CIELO*math.pi*w*h; nodos(d, 'luz'); l.visible_camera = False
+            me = bpy.data.meshes.new('tapa'); a, b = w/2+.35, h/2+.35; me.from_pydata([(-a, -b, 0), (a, -b, 0), (a, b, 0), (-a, b, 0)], [], [(0, 1, 2, 3)]); t = bpy.data.objects.new('tapa', me); t.matrix_world = l.matrix_world @ __import__('mathutils').Matrix.Translation((0, 0, .02)); bpy.context.collection.objects.link(t); VT.append((l, t))
+        VT = VT, bpy.data.materials.new('tapa'); nodos(VT[1], 'mat').inputs[1].default_value = CIELO; [t.data.materials.append(VT[1]) for _, t in VT[0]]
+    son = modo == 'sonda'; s.render.use_persistent_data = True
+    for g in ('fino', 'bulto'):   # hojas y rejas de la calle: pesan mucho y adentro no cambian nada
+        if g in bpy.data.objects: bpy.data.objects[g].hide_render = not son or g == 'bulto'
+    bg = s.world.node_tree.nodes['Background']; bg.inputs[1].default_value = 5 if modo in ('fuera', 'sonda') else 0; v = s.world.cycles_visibility; v.diffuse = v.glossy = v.transmission = v.scatter = not son
+    for l in bpy.data.objects:
+        if l.type == 'LIGHT': l.hide_render = not (son or (l.data.type == 'SUN') == (modo == 'sol') and modo != 'fuera')
+    for _, t in VT[0]: t.hide_render = modo not in ('fuera', 'sonda'); t.visible_camera = son; t.visible_diffuse = t.visible_glossy = t.visible_transmission = t.visible_shadow = not son
+    for m in bpy.data.materials:
+        if m.name.startswith(('esmerilado', 'foco')):
+            for n in m.node_tree.nodes:
+                if n.type == 'EMISSION': k = n.get('k') or n.inputs[1].default_value; n['k'] = k; n.inputs[1].default_value = k if modo in ('cielo', 'sonda') else 0
 def tapado(o, W):
     """texeles del casco que quedan dentro de otro muro: nunca se ven, y si se dejan manchan la esquina con una raya"""
     import pickle; sys.path.insert(0, H); from casco import FU, VF, T1; xs, ys, zs, V = pickle.load(open(f'{H}/sol.pkl', 'rb')); xs, ys, zs = map(np.asarray, (xs, ys, zs)); me = o.data; me.calc_loop_triangles(); uv = me.uv_layers['lm'].data; T = np.zeros((W, W), bool)
@@ -111,9 +139,12 @@ if cmd == 'bake':
     o.data.uv_layers.active = o.data.uv_layers['lm']
     for q in bpy.context.view_layer.objects: q.select_set(q == o)
     bpy.context.view_layer.objects.active = o; c.samples = spp; c.use_adaptive_sampling = False
-    if g == 'calle': afuera(); c.max_bounces = 4
-    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}|({'COLOR'} if g == 'calle' else set()), margin=0, use_clear=True, uv_layer='lm')
-    a = np.empty(W*W*4, np.float32); im.pixels.foreach_get(a)
+    a = np.empty(W*W*4, np.float32)
+    if g == 'calle': afuera(); c.max_bounces = 4; bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT', 'COLOR'}, margin=0, use_clear=True, uv_layer='lm'); im.pixels.foreach_get(a)
+    else:
+        b = 0
+        for modo, k in (('cielo', 1), ('sol', .5), ('fuera', .25)): luces(modo); c.samples = max(4, int(spp*k)); bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=0, use_clear=True, uv_layer='lm'); im.pixels.foreach_get(a); print(g, modo, round(time.time()-t0), 's', flush=True); b = b+a.reshape(-1, 4)*(1, 1, 1, modo == 'cielo')
+        a = b.astype(np.float32).ravel()
     if g.startswith('shell'): h_ = tapado(o, W); a.reshape(W, W, 4)[h_] = (0, 0, 0, 1); print('tapado', round(h_.mean(), 3))
     np.save(f'{B}/{g}{"m" if AMO and g not in MOB else ""}.npy', a.reshape(W, W, 4)); a = a.reshape(-1, 4); k = a[:, 3] > .5
     print('BAKE', g, round(time.time()-t0), 's cubierto', round(k.mean(), 2), 'p50/99/99.9', np.percentile(a[k, :3].max(1), (50, 99, 99.9)).round(2))
@@ -143,16 +174,17 @@ if cmd == 'repaso':   # vuelve a hornear con muchas mas muestras los roperos y, 
     print('REPASO', g, 'caras', len(cual), 'roperos', (cual == 1).sum(), 'rincones', (cual == 2).sum(), flush=True); bm.faces.ensure_lookup_table(); L = []
     for v in (0, 1, 2):
         b = bm.copy(); b.faces.ensure_lookup_table(); bmesh.ops.delete(b, geom=[b.faces[i] for i in np.flatnonzero(cual != v)], context='FACES'); me = o.data.copy(); b.to_mesh(me); b.free(); p = bpy.data.objects.new(f'{g}_{v}', me); p.matrix_world = o.matrix_world; bpy.context.collection.objects.link(p); L.append(p)
-    o.hide_render = True; o.hide_set(True); c.use_adaptive_sampling = False; c.sample_clamp_indirect = 3
+    o.hide_render = True; o.hide_set(True); c.use_adaptive_sampling = False; c.sample_clamp_indirect = 2.5
     for p, spp in ((L[1], s1), (L[2], s2)):
         if not len(p.data.polygons): continue
         im = bpy.data.images.new('lm', W, W, float_buffer=True, alpha=True); im.generated_color = (0, 0, 0, 0)
         for m in p.data.materials:
             n = m.node_tree.nodes.new('ShaderNodeTexImage'); n.image = im; m.node_tree.nodes.active = n
-        p.data.uv_layers.active = p.data.uv_layers['lm']; c.samples = spp
+        p.data.uv_layers.active = p.data.uv_layers['lm']
         for q in bpy.context.view_layer.objects: q.select_set(q == p)
-        bpy.context.view_layer.objects.active = p; bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=0, use_clear=True, uv_layer='lm')
-        b = np.empty(W*W*4, np.float32); im.pixels.foreach_get(b); b = b.reshape(W, W, 4); k = b[..., 3] > .5
+        bpy.context.view_layer.objects.active = p; b = 0
+        for modo, f_ in (('cielo', 1), ('sol', .5), ('fuera', .25)): luces(modo); c.samples = max(4, int(spp*f_)); bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=0, use_clear=True, uv_layer='lm'); e = np.empty(W*W*4, np.float32); im.pixels.foreach_get(e); b = b+e.reshape(W, W, 4)*np.array((1, 1, 1, modo == 'cielo'), np.float32)
+        k = b[..., 3] > .5
         if casco: b[T] = (0, 0, 0, 1)
         r0 = np.median(R[k]); a[k] = b[k]; np.save(f, a)
         if casco and p is L[1]: q = f'{B}/{g}_rop.npy'; np.save(q, k | (np.load(q) if os.path.exists(q) else False))   # limpiar.py cuida los bordes de los paneles
@@ -167,7 +199,7 @@ if cmd in ('sondas', 'fondo', 'vista', 'oeste'):
         if cmd != 'fondo':   # los mismos rangos que lee el visor: calle -80 a 80 y -36 a 18 grados; oeste 15 a 165 y -52 a 30
             cam.longitude_min, cam.longitude_max, cam.latitude_min, cam.latitude_max = [math.radians(v) for v in ((-80, 80, -36, 18) if cmd == 'vista' else (15, 165, -52, 30))]; q.rotation_euler = (math.pi/2, 0, math.pi)
         p = CO if cmd == 'oeste' else CC; q.location = (p[0], -p[1], p[2]); L = [(cmd, None)]
-    else: s.render.resolution_x, s.render.resolution_y = 512, 256; L = list(base['sonda'].items())
+    else: luces('sonda'); s.render.resolution_x, s.render.resolution_y = 1024, 512; L = list(base['sonda'].items())
     for n, p in L:
         if p: q.location = (p[0], -p[1], base['cuartos'][n][1]+1.35)
         s.render.filepath = f'{B}/env_{n}.exr' if p else f'{B}/{cmd}.exr'; bpy.ops.render.render(write_still=True); print('SONDA', n, round(time.time()-t0), 's', flush=True)

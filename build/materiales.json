@@ -1,459 +1,79 @@
 {
- "muro": {
-  "c": "#ecdece",
-  "r": 0.95
- },
- "techo": {
-  "c": "#f4f0ea",
-  "r": 0.95
- },
- "exterior": {
-  "c": "#e9e0d5",
-  "r": 0.95
- },
- "cemento": {
-  "c": "#ffffff",
-  "map": "cemento",
-  "s": 2.0,
-  "r": 0.85
- },
- "blanco": {
-  "c": "#f3f1ec",
-  "r": 0.45,
-  "env": 1
- },
- "melamina": {
-  "c": "#ebe8e1",
-  "r": 0.4,
-  "env": 1
- },
- "madera": {
-  "c": "#c2a07e",
-  "map": "madera",
-  "s": 1.1,
-  "r": 0.42,
-  "env": 1
- },
- "madera_osc": {
-  "c": "#80614c",
-  "map": "madera",
-  "s": 1.1,
-  "r": 0.4,
-  "env": 1
- },
- "sofa": {
-  "c": "#a9a39a",
-  "map": "tela",
-  "n": "tela_n",
-  "s": 0.35,
-  "r": 0.95
- },
- "cojin": {
-  "c": "#b5785a",
-  "map": "tela",
-  "n": "tela_n",
-  "s": 0.3,
-  "r": 0.95
- },
- "cojin2": {
-  "c": "#e9e2d5",
-  "map": "tela",
-  "n": "tela_n",
-  "s": 0.3,
-  "r": 0.95
- },
- "sabana": {
-  "c": "#f5f2ec",
-  "map": "tela",
-  "n": "tela_n",
-  "s": 0.22,
-  "r": 0.95
- },
- "edredon": {
-  "c": "#dcd5ca",
-  "map": "tela",
-  "n": "tela_n",
-  "s": 0.4,
-  "r": 0.95
- },
- "manta": {
-  "c": "#7f8d88",
-  "map": "tela",
-  "n": "tela_n",
-  "s": 0.25,
-  "r": 0.95
- },
- "tapiz": {
-  "c": "#9b9389",
-  "map": "tela",
-  "n": "tela_n",
-  "s": 0.3,
-  "r": 0.95
- },
- "alfombra": {
-  "c": "#ddd4c6",
-  "map": "alfombra",
-  "n": "alfombra_n",
-  "s": 0.8,
-  "r": 1.0
- },
- "cortina": {
-  "c": "#f7f4ee",
-  "r": 1.0,
-  "side": 2,
-  "nolm": 1
- },
- "persiana": {
-  "c": "#f7f4ee",
-  "map": "tela",
-  "s": 0.3,
-  "r": 1.0,
-  "side": 2,
-  "nolm": 1
- },
- "aluminio": {
-  "c": "#1b1b1d",
-  "r": 0.38,
-  "env": 1
- },
- "negro": {
-  "c": "#1d1d1f",
-  "r": 0.35,
-  "env": 1
- },
- "vidrio_negro": {
-  "c": "#0c0d0f",
-  "r": 0.06,
-  "env": 1
- },
- "cromo": {
-  "c": "#d9dbdd",
-  "r": 0.12,
-  "m": 1,
-  "env": 1
- },
- "acero": {
-  "c": "#b9bcbe",
-  "r": 0.32,
-  "m": 1,
-  "env": 1
- },
- "loza": {
-  "c": "#f7f7f5",
-  "r": 0.1,
-  "env": 1
- },
- "hoja": {
-  "c": "#4d7344",
-  "r": 0.55,
-  "env": 1,
-  "side": 2
- },
- "tierra": {
-  "c": "#3b2d22",
-  "r": 1.0
- },
- "maceta": {
-  "c": "#d8d2c8",
-  "r": 0.7
- },
- "cuadro1": {
-  "c": "#ffffff",
-  "map": "cuadro1",
-  "s": 1,
-  "r": 0.8
- },
- "cuadro2": {
-  "c": "#ffffff",
-  "map": "cuadro2",
-  "s": 1,
-  "r": 0.8
- },
- "vidrio": {
-  "c": "#ffffff",
-  "r": 0.03,
-  "env": 1,
-  "glass": 0.1,
-  "nolm": 1
- },
- "esmerilado": {
-  "c": "#eef4f4",
-  "r": 0.4,
-  "glass": 0.85,
-  "nolm": 1,
-  "unlit": 1
- },
- "espejo": {
-  "c": "#f2f4f4",
-  "r": 0.015,
-  "m": 1,
-  "env": 1,
-  "nolm": 1
- },
- "foco": {
-  "c": "#fff6e6",
-  "nolm": 1,
-  "unlit": 1,
-  "glow": 1.6
- },
- "corte": {
-  "c": "#2f3337",
-  "nolm": 1,
-  "unlit": 1
- },
- "laminado": {
-  "c": "#ffffff",
-  "map": "laminado",
-  "n": "laminado_n",
-  "s": 2.304,
-  "r": 0.36,
-  "env": 1
- },
- "porcelanato": {
-  "c": "#ffffff",
-  "map": "porcelanato",
-  "s": 1.2,
-  "r": 0.13,
-  "env": 1
- },
- "pared60": {
-  "c": "#ffffff",
-  "map": "pared60",
-  "s": 1.22,
-  "r": 0.15,
-  "env": 1
- },
- "bano_b": {
-  "c": "#ffffff",
-  "map": "bano_b",
-  "s": 0.78,
-  "r": 0.2,
-  "env": 1
- },
- "bano_n": {
-  "c": "#ffffff",
-  "map": "bano_n",
-  "s": 0.78,
-  "r": 0.22,
-  "env": 1
- },
- "listelo": {
-  "c": "#ffffff",
-  "map": "listelo",
-  "s": 0.6,
-  "r": 0.3,
-  "env": 1
- },
- "emperador": {
-  "c": "#ffffff",
-  "map": "emperador",
-  "s": 0.9,
-  "r": 0.07,
-  "env": 1
- },
- "wengue": {
-  "c": "#55302a",
-  "map": "madera",
-  "s": 1.1,
-  "r": 0.3,
-  "env": 1
- },
- "zocalo": {
-  "c": "#6b463a",
-  "map": "madera",
-  "s": 1.1,
-  "r": 0.4,
-  "env": 1
- },
- "melamina_n": {
-  "c": "#2b2623",
-  "map": "madera",
-  "s": 1.1,
-  "r": 0.38,
-  "env": 1
- },
- "tina": {
-  "c": "#ffffff",
-  "map": "tina",
-  "s": 0.56,
-  "r": 0.18,
-  "env": 1
- },
- "cortina1": {
-  "c": "#b5a69b",
-  "map": "tela",
-  "s": 0.22,
-  "r": 1.0,
-  "side": 2,
-  "trans": 0.5
- },
- "cortina2": {
-  "c": "#857a72",
-  "map": "tela",
-  "s": 0.22,
-  "r": 1.0,
-  "side": 2,
-  "trans": 0.15
- },
- "cinta": {
-  "c": "#cdc1ac",
-  "r": 0.9
- },
- "borla": {
-  "c": "#3b332c",
-  "r": 0.9
- },
- "calamina": {
-  "c": "#d8b22a",
-  "r": 0.5,
-  "side": 2,
-  "trans": 0.55
- },
- "perfil": {
-  "c": "#d9d1c3",
-  "r": 0.3,
-  "env": 1
- },
- "inox": {
-  "c": "#c9cbcc",
-  "r": 0.26,
-  "m": 1,
-  "env": 1
- },
- "laton": {
-  "c": "#b98d4c",
-  "r": 0.25,
-  "m": 1,
-  "env": 1
- },
- "gris": {
-  "c": "#8f9194",
-  "r": 0.6
- },
- "celeste": {
-  "c": "#2f7fa6",
-  "r": 0.4
- },
- "vidrio_osc": {
-  "c": "#5d656a",
-  "r": 0.3,
-  "env": 1
- },
- "reja": {
-  "c": "#d9d5cb",
-  "nolm": 1,
-  "unlit": 1
- },
- "porc_liso": {
-  "c": "#ddd5c6",
-  "r": 0.14,
-  "env": 1
- },
- "esm_int": {
-  "c": "#e9eeee",
-  "r": 0.4,
-  "glass": 0.85,
-  "nolm": 1,
-  "unlit": 1
- },
- "bano_b45": {
-  "c": "#ffffff",
-  "map": "bano_b",
-  "s": 0.92,
-  "r": 0.2,
-  "env": 1
- },
- "bano_n45": {
-  "c": "#ffffff",
-  "map": "bano_n",
-  "s": 0.92,
-  "r": 0.22,
-  "env": 1
- },
- "bano_c": {
-  "c": "#ffffff",
-  "map": "bano_c",
-  "s": 0.9,
-  "r": 0.14,
-  "env": 1
- },
- "loza_c": {
-  "c": "#f3ead9",
-  "r": 0.1,
-  "env": 1
- },
- "cedro": {
-  "c": "#91553f",
-  "map": "madera",
-  "s": 1.1,
-  "r": 0.3,
-  "env": 1
- },
- "cedro2": {
-  "c": "#8b4a40",
-  "map": "madera",
-  "s": 1.1,
-  "r": 0.26,
-  "env": 1
- },
- "caoba": {
-  "c": "#5b2f27",
-  "map": "madera",
-  "s": 1.1,
-  "r": 0.24,
-  "env": 1
- },
- "cortina3": {
-  "c": "#98938d",
-  "map": "tela",
-  "s": 0.22,
-  "r": 1.0,
-  "side": 2,
-  "trans": 0.4
- },
- "cortina4": {
-  "c": "#6a6664",
-  "map": "tela",
-  "s": 0.22,
-  "r": 1.0,
-  "side": 2,
-  "trans": 0.12
- },
- "melamina_w": {
-  "c": "#514642",
-  "map": "madera",
-  "s": 1.1,
-  "r": 0.38,
-  "env": 1
- },
- "esmerilado2": {
-  "c": "#f6ddd0",
-  "r": 0.4,
-  "glass": 0.85,
-  "nolm": 1,
-  "unlit": 1
- },
- "junta": {
-  "c": "#4b4b4d",
-  "r": 0.6
- },
- "platina": {
-  "c": "#cfd0d2",
-  "r": 0.34,
-  "m": 0.45,
-  "env": 1
- },
- "esmerilado_r": {
-  "c": "#eef4f4",
-  "r": 0.4,
-  "glass": 0.85,
-  "nolm": 1,
-  "unlit": 1
- },
- "afuera": {
-  "c": "#ffffff",
-  "nolm": 1,
-  "unlit": 1,
-  "foto": "calle"
- }
+ "muro": {"c": "#ebdac8", "r": 0.95, "cb": "#d6cdc2"},
+ "techo": {"c": "#f0eeea", "r": 0.95, "cb": "#dddad5"},
+ "exterior": {"c": "#e9e0d5", "r": 0.95},
+ "cemento": {"c": "#ffffff", "map": "cemento", "s": 2.0, "r": 0.85},
+ "blanco": {"c": "#f3f1ec", "r": 0.45, "env": 1},
+ "melamina": {"c": "#ebe8e1", "r": 0.4, "env": 1},
+ "madera": {"c": "#c2a07e", "map": "madera", "s": 1.1, "r": 0.42, "env": 1},
+ "madera_osc": {"c": "#80614c", "map": "madera", "s": 1.1, "r": 0.4, "env": 1},
+ "sofa": {"c": "#a9a39a", "map": "tela", "n": "tela_n", "s": 0.35, "r": 0.95},
+ "cojin": {"c": "#b5785a", "map": "tela", "n": "tela_n", "s": 0.3, "r": 0.95},
+ "cojin2": {"c": "#e9e2d5", "map": "tela", "n": "tela_n", "s": 0.3, "r": 0.95},
+ "sabana": {"c": "#f5f2ec", "map": "tela", "n": "tela_n", "s": 0.22, "r": 0.95},
+ "edredon": {"c": "#dcd5ca", "map": "tela", "n": "tela_n", "s": 0.4, "r": 0.95},
+ "manta": {"c": "#7f8d88", "map": "tela", "n": "tela_n", "s": 0.25, "r": 0.95},
+ "tapiz": {"c": "#9b9389", "map": "tela", "n": "tela_n", "s": 0.3, "r": 0.95},
+ "alfombra": {"c": "#ddd4c6", "map": "alfombra", "n": "alfombra_n", "s": 0.8, "r": 1.0},
+ "cortina": {"c": "#f7f4ee", "r": 1.0, "side": 2, "nolm": 1},
+ "persiana": {"c": "#f7f4ee", "map": "tela", "s": 0.3, "r": 1.0, "side": 2, "nolm": 1},
+ "aluminio": {"c": "#1b1b1d", "r": 0.38, "env": 1},
+ "negro": {"c": "#1d1d1f", "r": 0.35, "env": 1},
+ "vidrio_negro": {"c": "#0c0d0f", "r": 0.06, "env": 1},
+ "cromo": {"c": "#d9dbdd", "r": 0.12, "m": 1, "env": 1},
+ "acero": {"c": "#a5a7a9", "r": 0.32, "m": 1, "env": 1},
+ "loza": {"c": "#f7f7f5", "r": 0.1, "env": 1},
+ "hoja": {"c": "#4d7344", "r": 0.55, "env": 1, "side": 2},
+ "tierra": {"c": "#3b2d22", "r": 1.0},
+ "maceta": {"c": "#d8d2c8", "r": 0.7},
+ "cuadro1": {"c": "#ffffff", "map": "cuadro1", "s": 1, "r": 0.8},
+ "cuadro2": {"c": "#ffffff", "map": "cuadro2", "s": 1, "r": 0.8},
+ "vidrio": {"c": "#ffffff", "r": 0.03, "env": 1, "glass": 0.1, "nolm": 1},
+ "esmerilado": {"c": "#fbefe8", "r": 0.4, "glass": 0.85, "nolm": 1, "unlit": 1},
+ "espejo": {"c": "#f2f4f4", "r": 0.015, "m": 1, "env": 1, "nolm": 1},
+ "foco": {"c": "#fff6e6", "nolm": 1, "unlit": 1, "glow": 1.6},
+ "corte": {"c": "#2f3337", "nolm": 1, "unlit": 1},
+ "laminado": {"c": "#ffffff", "map": "laminado", "n": "laminado_n", "s": 2.304, "r": 0.27, "env": 1},
+ "porcelanato": {"c": "#a9a9a8", "map": "porcelanato", "s": 1.2, "r": 0.09, "env": 1},
+ "pared60": {"c": "#e8e6e2", "map": "pared60", "s": 1.22, "r": 0.15, "env": 1},
+ "bano_b": {"c": "#ffffff", "map": "bano_b", "s": 0.78, "r": 0.2, "env": 1},
+ "bano_n": {"c": "#ffffff", "map": "bano_n", "s": 0.78, "r": 0.22, "env": 1},
+ "listelo": {"c": "#ffffff", "map": "listelo", "s": 0.6, "r": 0.3, "env": 1},
+ "emperador": {"c": "#c6c8d2", "map": "emperador", "s": 0.9, "r": 0.06, "env": 1},
+ "wengue": {"c": "#1f1411", "map": "madera", "s": 1.1, "r": 0.24, "env": 1},
+ "zocalo": {"c": "#5c3c30", "map": "madera", "s": 1.1, "r": 0.32, "env": 1},
+ "melamina_n": {"c": "#1d1e22", "map": "madera", "s": 1.1, "r": 0.55, "env": 1},
+ "tina": {"c": "#ffffff", "map": "tina", "s": 0.56, "r": 0.18, "env": 1},
+ "cortina1": {"c": "#73706f", "map": "tela", "s": 0.22, "r": 1.0, "side": 2, "trans": 0.5},
+ "cortina2": {"c": "#484a4f", "map": "tela", "s": 0.22, "r": 1.0, "side": 2, "trans": 0.15},
+ "cinta": {"c": "#d6cbb8", "r": 0.9},
+ "borla": {"c": "#25252a", "r": 0.9},
+ "calamina": {"c": "#d8b22a", "r": 0.5, "side": 2, "trans": 0.55},
+ "perfil": {"c": "#d9d1c3", "r": 0.3, "env": 1},
+ "inox": {"c": "#c9cbcc", "r": 0.26, "m": 1, "env": 1},
+ "laton": {"c": "#b98d4c", "r": 0.25, "m": 1, "env": 1},
+ "gris": {"c": "#8f9194", "r": 0.6},
+ "celeste": {"c": "#2f7fa6", "r": 0.4},
+ "vidrio_osc": {"c": "#171a1d", "r": 0.22, "env": 1},
+ "reja": {"c": "#d9d5cb", "nolm": 1, "unlit": 1},
+ "porc_liso": {"c": "#878580", "r": 0.13, "env": 1},
+ "esm_int": {"env": 1, "c": "#3b3630", "r": 0.3, "glass": 0.85, "nolm": 1, "unlit": 1},
+ "bano_b45": {"c": "#ffffff", "map": "bano_b", "s": 0.92, "r": 0.2, "env": 1},
+ "bano_n45": {"c": "#ffffff", "map": "bano_n", "s": 0.92, "r": 0.22, "env": 1},
+ "bano_c": {"c": "#ffffff", "map": "bano_c", "s": 0.9, "r": 0.14, "env": 1},
+ "loza_c": {"c": "#f3ead9", "r": 0.1, "env": 1},
+ "cedro": {"c": "#84493a", "map": "madera", "s": 1.1, "r": 0.24, "env": 1},
+ "cedro2": {"c": "#8a4f42", "map": "madera", "s": 1.1, "r": 0.22, "env": 1},
+ "caoba": {"c": "#b9b0ac", "map": "puerta", "s": 1.1, "r": 0.2, "env": 1},
+ "cortina3": {"c": "#747273", "map": "tela", "s": 0.22, "r": 1.0, "side": 2, "trans": 0.4},
+ "cortina4": {"c": "#484a4f", "map": "tela", "s": 0.22, "r": 1.0, "side": 2, "trans": 0.12},
+ "melamina_w": {"c": "#2e2b2c", "map": "madera", "s": 1.1, "r": 0.5, "env": 1},
+ "esmerilado2": {"c": "#f6ddd0", "r": 0.4, "glass": 0.85, "nolm": 1, "unlit": 1},
+ "junta": {"c": "#4b4b4d", "r": 0.6},
+ "platina": {"c": "#cfd0d2", "r": 0.34, "m": 0.45, "env": 1},
+ "esmerilado_r": {"c": "#f8ebe5", "r": 0.4, "glass": 0.85, "nolm": 1, "unlit": 1},
+ "afuera": {"c": "#ffffff", "nolm": 1, "unlit": 1, "foto": "calle"},
+ "bronce": {"c": "#6a5f55", "r": 0.2, "m": 1, "env": 1},
+ "plastico": {"c": "#f2f0ec", "r": 0.45, "env": 1},
+ "esm_patio": {"c": "#868c8c", "r": 0.35, "glass": 0.85, "nolm": 1, "env": 1}
 }

@@ -20,8 +20,8 @@ def fq(u0, u1, v, z0, z1, m, room, **k):
     a, b = FP(u0, v), FP(u1, v); return caras([([(*a, z0), (*b, z0), (*b, z1), (*a, z1)], (NV[0], NV[1], 0))], m, room, 'nolm', **k)
 
 def led(room, x, y, z, w, r=.15):
-    """plafon LED redondo"""
-    g = G(room, (x, y, z)); g(lathe([(r, 0), (r, -.022), (r-.006, -.030), (r-.016, -.032)], 48, cap=False), 'blanco'); g(lathe([(0, -.036), (r*.7, -.036), (r-.014, -.031)], 48, cap=False), 'foco', smooth=False); LUZ.append((x, y, z-.05, w, r*2))
+    """plafon LED redondo, apagado: de dia el departamento se ve con la luz de las ventanas"""
+    g = G(room, (x, y, z)); g(lathe([(r, 0), (r, -.024), (r-.003, -.028), (r-.007, -.028)], 56, cap=False), 'blanco'); g(lathe([(0, -.054), (r*.5, -.053), (r*.8, -.049), (r-.016, -.043), (r-.009, -.036), (r-.007, -.026)], 56, cap=False), 'plastico'); LUZ.append((x, y, z-.05, w, r*2))
 
 def placa(room, x, y, z, rot, tipo='toma', w=.118, h=.074):
     """tomacorriente / interruptor en la pared; rot 0 mira a la calle, 90 este, 180 fondo, -90 oeste"""
@@ -145,12 +145,13 @@ def reja(u0, u1, z0, z1, paso=.2, marco=False):
 
 def cortina_r(u0, u1, zt, zv, zb, room, seed, FP=FP, NV=NV, tela=('cortina1', 'cortina2', 'cortina2'), L=.088, pin=0):
     """cortina gris con cenefa, flecos y banda oscura abajo, como la de las fotos"""
-    r = random.Random(seed); ph = [r.random()*6.28 for _ in range(4)]; w = u1-u0; n = max(24, int(w/min(.0085, L/8.5))); ka = 1 if L > .08 else .74; uc = (u0+u1)/2
+    r = random.Random(seed); ph = [r.random()*6.28 for _ in range(4)]; w = u1-u0; n = max(24, int(w/min(.0085, L/8.5))); nc = int(n*2.2); ka = 1 if L > .08 else .74; uc = (u0+u1)/2
     def pt(t, z, dv=0, amp=1):
-        s = (zt-z)/(zt-zb); a = (.020+.016*min(1, s*3))*amp*ka; q = t*w*2*math.pi/L+ph[0]+.5*math.sin(t*5+ph[1]); v = .108+a*math.sin(q)+a*.35*math.sin(q*.5+ph[2])+.006*math.sin(s*5+t*8+ph[3])+dv
+        s = (zt-z)/(zt-zb); a = (.020+.016*min(1, s*3))*amp*ka; q = t*w*2*math.pi/L+ph[0]+.5*math.sin(t*5+ph[1])+.42*math.sin(t*w*23+ph[2]); o = math.sin(q); v = .108+a*(o+.16*math.sin(2*q+ph[3])*min(1, s*2))+a*.35*math.sin(q*.5+ph[2])+.006*math.sin(s*5+t*8+ph[3])+dv
+        if amp > 1: k = math.exp(-max(0, zt-z-.055)/.05); v = v*(1-k)+(.120+dv+.010*max(0, math.cos(q*.5))**6*math.cos(q*3)+.013*max(0, math.cos(q*.5))**4)*k   # arriba, pellizcos cosidos de tres en tres
         x = u0+w*t+.006*math.sin(s*4+t*11)+(.10*L*math.sin(2*q) if ka < 1 else 0); x = uc+(x-uc)*(1-pin*math.exp(-(zt-z)/.13)); p = FP(x, v); return (p[0], -p[1], z)
     def hoja(z0, z1, k, m, dv=0, amp=1):
-        bm = bmesh.new(); prev = None
+        bm = bmesh.new(); prev = None; n = nc if amp > 1 else max(24, int(w/min(.0085, L/8.5)))
         for i in range(n+1):
             cur = [bm.verts.new(pt(i/n, z1+(z0-z1)*j/k, dv+(0 if amp == 1 else .012*j/k), amp)) for j in range(k+1)]
             if prev:
@@ -160,7 +161,7 @@ def cortina_r(u0, u1, zt, zv, zb, room, seed, FP=FP, NV=NV, tela=('cortina1', 'c
         for f in bm.faces: s += f.normal*f.calc_area()
         if s.dot(Vector((NV[0], -NV[1], 0))) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
         finish(bm, 'c', m, room, grain=2)
-    hoja(zb+.17, zv+.05, 9, tela[0]); hoja(zb, zb+.17, 2, tela[1]); hoja(zv, zt, 5, tela[2], .020, 1.25)
+    hoja(zb+.17, zv+.05, 9, tela[0]); hoja(zb, zb+.17, 2, tela[1]); hoja(zv, zt, 10, tela[2], .020, 1.25)
     P = [Vector(pt(i/n, zv, .034, 1.25)) for i in range(0, n+1, 2)]; finish(tube(P, .005, 6), 'c', 'cinta', room); N = Vector((NV[0], -NV[1], 0))
     S = 0; pas = .034; j = 0
     for a, b in zip(P, P[1:]):
@@ -209,7 +210,7 @@ def cocina1():
     for i in range(3): hoja(2.73, 3.09, zb+hd*i+.001, zb+hd*(i+1)-.001, (2.91, 1, zb+hd*(i+.62)))
     # lavadero de acero: poza y escurridor
     P = lambda u, vv, z: (FP(u, vv)[0], -FP(u, vv)[1], z); zt = top+.003
-    b0, b1, bw0, bw1 = 1.00, 1.42, .125, .475; m = 'inox'; F = []
+    b0, b1, bw0, bw1 = 1.00, 1.42, .125, .475; m = 'acero'; F = []
     for q in ((s0-.012, b0, w0-.012, w1+.012), (b0, b1, w0-.012, bw0), (b0, b1, bw1, w1+.012), (b1, 1.47, w0-.012, w1+.012), (1.88, s1+.012, w0-.012, w1+.012), (1.47, 1.88, w0-.012, .115), (1.47, 1.88, .475, w1+.012)): fb(*q, top-.004, zt, m, 0)
     bm = bmesh.new(); an = []
     for z, k, ex in ((zt, 0, 7), (zt-.012, .012, 6), (zt-.13, .024, 5), (zt-.150, .045, 4), (zt-.156, .10, 3)):
@@ -245,7 +246,7 @@ def cocina1():
     g = G(r, (.29, 1.644, .30), 0); g(lathe([(0, 0), (.045, 0), (.045, .006), (.040, .010), (0, .010)], 28, cap=False), 'gris', rx=90)
     # muro bajo de la pared oeste
     boxp(.159, 1.644, K, .245, 4.40, .60, 'muro', r, .003); boxp(.159, 1.644, K, .275, 4.40, K+.17, 'muro', r, .003)
-    led(r, 1.75, 3.05, T1, 60)
+    led(r, 1.75, 3.05, T1, 8)
     # choques
     um = (ub+ue)/2; x, y = FP(um, .29); COL.append([round(x, 3), round(y, 3), round((ue-ub)/2, 3), .29, round(-AF, 2), K, .55]); col(PX0, PY, PX1, 5.35, K, .6); col(.159, 1.64, .26, 4.45, K, .6); a, b = FP((U0+U2)/2, d/2); COL.append([round(a, 3), round(b, 3), .52, .17, round(-AF, 2), 1.1, 1.7])
 
@@ -256,7 +257,7 @@ def patio():
     B_(.159, .21, .412, T1); B_(1.765, 1.815, .412, T1); B_(1.765, 1.815, K, .412, 1.60, 1.665); B_(2.572, 2.609, K, T1); B_(.21, 1.765, .412, .445); B_(.21, 1.765, 1.72, 1.765); B_(.21, 1.765, T1-.035, T1); B_(1.815, 2.572, 1.745, 1.785); B_(1.815, 2.572, T1-.035, T1)
     B_(.985, .991, 1.765, T1-.035, 1.596, 1.604, rr=0)
     V = lambda x0, x1, y, z0, z1, mm='vidrio': caras([([(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], (0, 1, 0))], mm, q, 'nolm')
-    V(.21, 1.765, 1.60, 1.765, T1-.035); V(1.815, 2.572, 1.60, 1.785, T1-.035, 'esm_int')
+    V(.21, 1.765, 1.60, 1.765, T1-.035); V(1.815, 2.572, 1.60, 1.785, T1-.035, 'esm_patio')
     for x0, x1, y in ((.21, .75, 1.588), (.73, 1.29, 1.612), (1.27, 1.765, 1.588)):
         V(x0, x1, y, .445, 1.72)
         for x in ((x1-.006,) if y < 1.6 and x0 < .5 else ((x0+.006,) if y < 1.6 else (x0+.006, x1-.006))): B_(x-.006, x+.006, .445, 1.72, y-.008, y+.008, rr=0)
@@ -267,7 +268,7 @@ def patio():
     for x0, x1 in ((-.095, -.080), (.080, .095)): p(rbox(x1-x0+.012, t-.006, z(1.635)-z(.60), .001, 1, ((x0+x1)/2, 0, z(.60))), m)
     p(rbox(.51, .016, z(.50)-.10, 0, 1, (0, 0, .10)), m, smooth=False)
     for i in range(17): p(rbox(.014, .026, z(.50)-.10, .003, 1, (-.24+.03*i, 0, .10)), m)
-    for z0, z1 in ((.60, 1.09), (1.14, 1.635)): bm = bmesh.new(); bm.faces.new([bm.verts.new(c) for c in ((-.255, 0, z(z0)), (.255, 0, z(z0)), (.255, 0, z(z1)), (-.255, 0, z(z1)))]); p(bm, 'esm_int', smooth=False)
+    for z0, z1 in ((.60, 1.09), (1.14, 1.635)): bm = bmesh.new(); bm.faces.new([bm.verts.new(c) for c in ((-.255, 0, z(z0)), (.255, 0, z(z0)), (.255, 0, z(z1)), (-.255, 0, z(z1)))]); p(bm, 'esm_patio', smooth=False)
     for y in (-1, 1): p(lathe([(0, 0), (.027, 0), (.027, .006), (.012, .010), (.012, .04), (0, .04)], 20, cap=False), 'laton') if False else None; finish(lathe([(0, 0), (.027, 0), (.027, .006), (.012, .010), (.012, .045), (0, .045)], 20, cap=False), 'p', 'laton', q, L, R, mx=mx @ Matrix.Translation((w/2-.06, y*t/2, z(.55))) @ Matrix.Rotation(math.radians(90*y), 4, 'X')); p(tube(bend([(w/2-.06, y*.060, z(.55)), (w/2-.10, y*.062, z(.55)), (w/2-.17, y*.058, z(.545))], .02), .008, 10), 'laton')
     x, y = L[0]+math.cos(an)*w/2, L[1]+math.sin(an)*w/2; col(2.52, 1.63, 2.60, 2.40, K, 1.7)
     # ventanas de la pared este: la del baño de visita y la del vecino (solo por fuera)
@@ -275,7 +276,7 @@ def patio():
         x0, x1 = (2.625, 2.665); mm = m; e = .026; W = lambda c0, c1, z0, z1, xa=x0, xb=x1: boxp(xa, c0, z0, xb, c1, z1, mm, r if vec else 'bano1', .002)
         W(y0, y1, 1.165, 1.165+e); W(y0, y1, 1.97-e, 1.97); W(y0, y0+e, 1.165+e, 1.97-e); W(y1-e, y1, 1.165+e, 1.97-e); W(y0+e, y1-e, 1.605, 1.640); W((y0+y1)/2-.012, (y0+y1)/2+.012, 1.165+e, 1.605)
         if vec: boxp(2.652, y0+e, 1.165+e, 2.656, y1-e, 1.97-e, 'vidrio_osc', r, 0, smooth=False)
-        else: caras([([(2.645, y0+e, 1.165+e), (2.645, y1-e, 1.165+e), (2.645, y1-e, 1.97-e), (2.645, y0+e, 1.97-e)], (1, 0, 0))], 'esmerilado', 'bano1', 'nolm')
+        else: boxp(2.632, y0+e, 1.165+e, 2.638, y1-e, 1.97-e, 'vidrio_osc', r, 0, smooth=False); caras([([(2.645, y0+e, 1.165+e), (2.645, y1-e, 1.165+e), (2.645, y1-e, 1.97-e), (2.645, y0+e, 1.97-e)], (1, 0, 0))], 'esmerilado', 'bano1', 'nolm')
         if vec:
             for i in range(7): c = y0-.01+(y1-y0+.02)*i/6; boxp(2.578, c-.006, 1.15, 2.590, c+.006, 2.02, m, r, .001)
             for zz in (1.15, 1.28, 1.56, 2.00): boxp(2.574, y0-.02, zz, 2.594, y1+.02, zz+.022, m, r, .001)
@@ -325,7 +326,7 @@ def bano():
     # llave de paso empotrada y tomacorriente
     boxp(2.7565, 1.72, K+.17, 2.760, 1.96, K+.40, 'negro', r, 0, smooth=False)
     for zz in (.24, .33): finish(tube([(2.772, -1.74, K+zz), (2.772, -1.94, K+zz)], .011, 10), 'v', 'blanco', r); finish(lathe([(.016, 0), (.016, .02), (0, .02)], 12, cap=False), 'v', 'cromo', r, (2.775, 1.84, K+zz), 90, mx=Matrix.Rotation(math.radians(90), 4, 'X'))
-    placa(r, 2.756, 1.77, .69, 90); led(r, 3.3, 1.85, T1, 30, .11)
+    placa(r, 2.756, 1.77, .69, 90); led(r, 3.3, 1.85, T1, 13, .11)
 
 # ---------- sala: puertas, placas, luces ----------
 def sala1():
@@ -342,7 +343,7 @@ def sala1():
     for y, z, t in ((5.43, 1.56, 'toma'), (5.62, 1.57, 'llave'), (5.45, -.20, 'toma')): placa(r, 9.7, y, z, -90, t)
     for u, z in ((8.63, -.26), (5.31, -.39)): placa(r, *FP(u, 0), z, 180+AF)
     fb(9.33, 9.41, 0, .022, .84, .99, 'negro', .004, r); placa(r, 6.36, .144, -.09, 0, 'toma'); placa(r, 6.55, .144, -.08, 0, 'llave'); placa(r, 5.93, .144, 1.95, 0, '', .074, .074); placa(r, 5.255, .64, -.20, 90)
-    led(r, 6.84, 1.95, T1, 85, .16); g = G(r, (6.94, 4.31, T1)); g(lathe([(.05, 0), (.05, -.018), (.038, -.030), (0, -.034)], 28, cap=False), 'blanco')
+    led(r, 6.84, 1.95, T1, 9, .16); g = G(r, (6.94, 4.31, T1)); g(lathe([(.05, 0), (.05, -.018), (.038, -.030), (0, -.034)], 28, cap=False), 'blanco')
 
 # ---------- lo que se ve por la ventana, cerca ----------
 def primer_piso():

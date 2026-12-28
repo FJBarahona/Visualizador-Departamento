@@ -2,6 +2,7 @@
 import bpy, sys, os, math, numpy as np, json
 from PIL import Image
 H = os.path.dirname(os.path.abspath(__file__)); B = f'{H}/bake'; OUT = f'{H}/../web/luz'; os.makedirs(OUT, exist_ok=True); M = 6.0
+GAN = 3.6   # adentro solo entra luz de dia (lamparas apagadas): se sube antes de pasar a 8 bits, para que las paredes no salgan con escalones
 def fill(a, k, n=14):
     a = a.copy(); k = k.copy()
     for _ in range(n):
@@ -92,13 +93,13 @@ def cod(a, f, q, M=M):
     t = np.tile(TRAMA, (h//256+1, w//256+1))[:h, :w, None]; Image.fromarray(np.clip(e*255+t, 0, 255).astype('uint8')).save(f, lossless=True, quality=100, method=6)
 for g in sys.argv[1:]:
     if g.startswith('env_') or g in ('fondo', 'vista', 'oeste'):
-        r = bpy.data.images.load(f'{B}/{g}.exr'); w, h = r.size; a = np.empty(w*h*4, np.float32); r.pixels.foreach_get(a); a = a.reshape(h, w, 4)[..., :3]; cod(a, f'{OUT}/{g}.webp', 88 if g.startswith('env_') else 84, 16.0 if g.startswith('env_') else 8.0); print(g, a.max(), a.mean())
+        r = bpy.data.images.load(f'{B}/{g}.exr'); w, h = r.size; a = np.empty(w*h*4, np.float32); r.pixels.foreach_get(a); a = a.reshape(h, w, 4)[..., :3]*(GAN if g.startswith('env_') else 1); cod(a, f'{OUT}/{g}.webp', 88 if g.startswith('env_') else 84, 16.0 if g.startswith('env_') else 8.0); print(g, a.max(), a.mean())
         if os.path.exists(f'{B}/{g}_d.exr'):
             r = bpy.data.images.load(f'{B}/{g}_d.exr'); w, h = r.size; a = np.empty(w*h*4, np.float32); r.pixels.foreach_get(a); d = a.reshape(h, w, 4)[..., 0]
             for _ in range(2): e = np.pad(d, 1, 'edge'); d = (e[1:-1, 1:-1]*2+e[:-2, 1:-1]+e[2:, 1:-1]+e[1:-1, :-2]+e[1:-1, 2:])/6
             v = np.round(np.sqrt(np.clip(4*d, 0, 1))*255).astype(np.uint8); Image.fromarray(np.repeat(v[::-1, :, None], 3, 2)).save(f'{OUT}/{g}_d.webp', lossless=True, method=6); print(g, 'cerca', round(1/d.max(), 1), 'm')
         continue
-    a = np.load(f'{B}/{g}.npy'); q = f'{B}/{g[:6]}_rop.npy'; k = visible(a, g.startswith('shell'), np.load(q) if g.startswith('shell') and os.path.exists(q) else None); a = a[..., :3]*k[..., None]; n = caja(k, 3); a = np.where(k[..., None] | (n < 1)[..., None], a, np.dstack([caja(a[..., c], 3)/np.maximum(n, 1) for c in range(3)])).astype(np.float32); a, _ = fill(a, k | (n > 0), 5); b = denoise(a); assert abs(b.mean()-a.mean()) < .1*a.mean()+.01, (b.mean(), a.mean())
+    a = np.load(f'{B}/{g}.npy'); a[..., :3] *= 1 if g == 'calle' else GAN; q = f'{B}/{g[:6]}_rop.npy'; k = visible(a, g.startswith('shell'), np.load(q) if g.startswith('shell') and os.path.exists(q) else None); a = a[..., :3]*k[..., None]; n = caja(k, 3); a = np.where(k[..., None] | (n < 1)[..., None], a, np.dstack([caja(a[..., c], 3)/np.maximum(n, 1) for c in range(3)])).astype(np.float32); a, _ = fill(a, k | (n > 0), 5); b = denoise(a); assert abs(b.mean()-a.mean()) < .1*a.mean()+.01, (b.mean(), a.mean())
     if g == 'calle': b, _ = fill(b*k[..., None], k, 12); cod(b, f'{OUT}/calle.webp', 84, 8.0); print(g, 'ok', b[k].mean(0).round(3), os.path.getsize(f'{OUT}/calle.webp')//1024, 'KB'); continue
     b = alisa(alisa(b, k, 8, .15), k, 6, .28) if g.startswith('shell') else alisa(b, k, 4, .08)   # la segunda pasada borra las motas que inventa el filtro de ruido
     if g.startswith('shell'): b = bordes(b, k)

@@ -86,7 +86,7 @@ def puerta2(x0, y0, x1, y1, hinge, cerr, abre, ang, room, fuera, vidrio=True, h=
         for y in (-.0195, .0195):
             for b in (rbox(hu[1]-hu[0]+.016, .008, .010, .002, 1, ((hu[0]+hu[1])/2, y, hu[2]-.004)), rbox(hu[1]-hu[0]+.016, .008, .010, .002, 1, ((hu[0]+hu[1])/2, y, hu[3]-.006)), rbox(.010, .008, hu[3]-hu[2], .002, 1, (hu[0]+.001, y, hu[2])), rbox(.010, .008, hu[3]-hu[2], .002, 1, (hu[1]-.001, y, hu[2]))): p(b, m)
     for d in (.155, .201, .247): p(rbox(.0075, .004, H-.135, .001, 1, (w/2-d, s*.0205, .08)), 'acero')
-    for y in (-1, 1): p(lathe([(0, 0), (.033, 0), (.033, .004), (.026, .010), (.013, .014), (.012, .030), (.022, .036), (.029, .050), (.028, .062), (.016, .071), (0, .072)], 28, cap=False), 'cromo', (w/2-.060, y*.020, 1.085), 90*(-y))
+    for y in (-1, 1): p(lathe([(0, 0), (.033, 0), (.033, .004), (.026, .010), (.013, .014), (.012, .030), (.022, .036), (.029, .050), (.028, .062), (.016, .071), (0, .072)], 28, cap=False), 'bronce', (w/2-.060, y*.020, 1.085), 90*(-y))
     p(rbox(.004, .022, .055, .001, 1, (w/2, 0, 1.058)), 'laton')
     for zz in (.20, 1.02, 1.86): p(lathe([(0, 0), (.0065, 0), (.0065, .095), (0, .095)], 12, cap=False), 'laton', (-w/2-.003, -s*.022, zz))
 
@@ -136,7 +136,7 @@ def ducha2(room, x, y, rot, zr, zl, dl=0):
 
 def plafon(room, x, y, w):
     """plafon de sobreponer, blanco, en forma de media luna"""
-    g = G(room, (x, y, TT)); g(lathe([(.112, 0), (.114, -.018), (.108, -.026)], 44, cap=False), 'blanco'); g(lathe([(.106, -.022), (.100, -.052), (.080, -.075), (.045, -.090), (0, -.094)], 44, cap=False), 'foco'); LUZ.append((x, y, TT-.11, w, .22))
+    g = G(room, (x, y, TT)); g(lathe([(.112, 0), (.114, -.018), (.108, -.026)], 44, cap=False), 'blanco'); g(lathe([(.106, -.022), (.100, -.052), (.080, -.075), (.045, -.090), (0, -.094)], 44, cap=False), 'plastico'); LUZ.append((x, y, TT-.11, w, .22))
 
 def valvulas(room, x, y, z, rot, w=.235, h=.20):
     """cajuela negra con las llaves de agua"""
@@ -155,7 +155,7 @@ def bano2():
     for ex, ey in ((2.803, 1.847), (3.610, 1.847), (3.610, .900), (2.803, .900)):  # juntas en diagonal hacia el sumidero
         d = Vector((ex-c[0], ey-c[1])); n = Vector((-d.y, d.x)).normalized()*.0016; i = d.normalized()*.042; caras([([(c[0]+i.x+n.x, c[1]+i.y+n.y, U+.0012), (ex+n.x, ey+n.y, U+.0012), (ex-n.x, ey-n.y, U+.0012), (c[0]+i.x-n.x, c[1]+i.y-n.y, U+.0012)], (0, 0, 1))], 'junta', r, 'furn1')
     ducha2(r, 3.230, 1.849, 180, 4.943, 4.045); negra(r, 4.40, 1.849, 4.205, 180); negra(r, 5.112, 1.028, 4.24, -90, .074, .118, 'llave'); valvulas(r, 5.112, 1.534, 3.085, -90)
-    plafon(r, 4.45, .98, 17); LUZ.append((3.2, 1.35, TT-.02, 6, .2))
+    plafon(r, 4.45, .98, 9); LUZ.append((3.2, 1.35, TT-.02, 3, .2))
 
 def bano3():
     r = 'bano3'; boxp(4.015, 4.912, U, 4.023, 5.282, TT, 'listelo', r, 0, smooth=False)
@@ -164,7 +164,7 @@ def bano3():
     # bandeja de la ducha: escalon enchapado
     boxp(4.015, 5.523, U, 5.112, 6.293, U+.160, 'bano_c', r, 0, smooth=False); finish(tube([(4.015, -5.524, U+.158), (5.112, -5.524, U+.158)], .005, 8), 'd', 'perfil', r); col(4.015, 5.523, 5.112, 6.293, U, U+.16)
     c = (4.56, 5.93); finish(lathe([(0, .0035), (.036, .0035), (.040, 0)], 26, cap=False), 'd', 'inox', r, (*c, U+.16)); ducha2(r, 4.015, 5.745, 90, 4.971, 4.106, -.02)
-    placa(r, 4.015, 4.13, 4.31, 90); placa(r, 4.15, 3.995, 4.29, 0); valvulas(r, 4.235, 3.995, 3.18, 0); plafon(r, 4.49, 4.40, 17); LUZ.append((4.56, 5.7, TT-.02, 4, .2)); placa(r, 4.345, 3.995, 4.33, 0, 'llave', .074, .118)
+    placa(r, 4.015, 4.13, 4.31, 90); placa(r, 4.15, 3.995, 4.29, 0); valvulas(r, 4.235, 3.995, 3.18, 0); plafon(r, 4.49, 4.40, 9); LUZ.append((4.56, 5.7, TT-.02, 2, .2)); placa(r, 4.345, 3.995, 4.33, 0, 'llave', .074, .118)
 
 def dorm1():
     r = 'dorm1'
@@ -179,7 +179,7 @@ def dorm1():
     finish(tube(bend([(.185, -1.90, 5.37), (.150, -1.885, 4.15), (.165, -1.90, 4.10), (.180, -1.925, 4.15), (.200, -1.915, 5.37)], .02), .0022, 5), 'r', 'blanco', r)
     closet(r, (3.216, 4.7475, U), -90, 1.505, .647, 4.674-4.7475, 4.974-4.7475); col(3.24, 3.995, 3.863, 5.50, U, TT)
     placa(r, .065, 5.355, 4.885, 90); negra(r, .065, 5.19, 4.885, 90); negra(r, .065, 5.176, 3.265, 90); negra(r, 1.936, 5.50, 3.32, 180); negra(r, 2.365, 1.648, 3.29, 0); negra(r, 4.235, 1.996, 3.31, 0); negra(r, 4.09, 3.848, 3.21, 180); negra(r, 5.112, 3.115, 4.285, -90, .074, .118, 'llave')
-    LUZ.append((2.4, 3.2, TT-.02, 70, .3))
+    LUZ.append((2.4, 3.2, TT-.02, 8, .3))
 
 def dorm2():
     """medido en cinco fotos: la pared oeste entra 4 cm despues de la columna; closet como el del Dormitorio 1, un poco mas ancho y bajo"""
@@ -188,7 +188,7 @@ def dorm2():
     q = [(5.555, 5.945, 5.345), (5.545, 5.932, 4.75), (5.578, 5.925, 4.16), (5.566, 5.925, 4.105), (5.548, 5.925, 4.092), (5.530, 5.925, 4.105), (5.520, 5.925, 4.16), (5.535, 5.932, 4.75), (5.543, 5.945, 5.345)]; finish(tube([(x, -y, z) for x, y, z in q], .0016, 6), 'x', 'blanco', r)   # cordon de la cortina
     negra(r, E, 5.81, 3.25, -90); negra(r, E, 3.85, 3.26, -90); negra(r, O1, 4.11, 3.23, 90); negra(r, 6.372, 3.045, 4.213, 0, .066, .118, 'doble'); placa(r, O2, 5.0, 4.79, 90, 'ciega', .075, .118)
     closet(r, (7.214, 3.07, U), 0, 1.542, .66, -.146, .178, p=.066, t=2.135, cubos=(.523, .847, 1.171, 1.489, 1.799), izq=1.084, der=(1.751, .425), tubos=(2.033, .996, 1.656), y0=.05, zoc=False, mp='cedro2')
-    col(6.443, 2.41, E, 3.07, U, TT); LUZ.append((6.6, 4.0, TT-.02, 70, .3))
+    col(6.443, 2.41, E, 3.07, U, TT); LUZ.append((6.6, 4.0, TT-.02, 8, .3))
 
 def closet3(r, x0, xb, y0, yp, y1, yv):
     """closet del Dormitorio 3: un solo panel vertical (yv); a la izquierda repisas con mensulas y tubo, a la derecha cubos hasta la pared.
@@ -214,16 +214,16 @@ def dorm3():
     closet3(r, 9.748, 10.457, 4.586, 4.764, 5.88, 5.535); col(9.80, 4.586, 10.457, 5.88, U, TT)
     negra(r, 10.250, 4.432, 4.822, 180); placa(r, 10.117, 4.432, 4.852, 180, 'ciega'); negra(r, 10.222, 4.432, 3.272, 180); negra(r, 8.295, 1.398, 3.298, 0); negra(r, 10.565, 1.95, 3.232, -90)
     negra(r, W, 5.90, 3.255, 90); negra(r, W, 3.495, 3.24, 90); negra(r, 6.81, 2.30, 4.255, 180, .066, .118, 'doble')
-    led(r, 8.95, 2.75, TT, 46, .15); LUZ.append((8.85, 5.9, TT-.02, 26, .3)); LUZ.append((7.3, 1.85, TT-.02, 16, .2))
+    led(r, 8.95, 2.75, TT, 7, .15); LUZ.append((8.85, 5.9, TT-.02, 4, .3)); LUZ.append((7.3, 1.85, TT-.02, 5, .2))
 
 def pasadizo():
     r = 'hall'; w = lambda y, z, t, **k: placa(r, 5.26, y, z, 90, t, **k)
     w(1.145, 4.02, 'llave'); w(1.012, 4.03, 'toma'); w(1.03, 3.30, 'toma')
     g = G(r, (6.10, .149, 5.0), 0); g(rbox(.10, .022, .030, .003, 1, (0, -.011, 0)), 'gris'); g(rbox(.014, .030, .055, .002, 1, (.022, -.015, -.035)), 'gris')  # soporte de la luz de emergencia
-    LUZ.append((5.8, 1.7, TT-.02, 24, .3))
+    LUZ.append((5.8, 1.7, TT-.02, 13, .3))
     # foco colgante sobre la escalera
     x, y = 7.05, .70; finish(tube([(x, -y, TT), (x, -y, TT-.42)], .0028, 6), 'f', 'negro', 'sala'); finish(lathe([(0, 0), (.040, 0), (.038, -.014), (0, -.020)], 20, cap=False), 'f', 'blanco', 'sala', (x, y, TT)); finish(lathe([(.012, .05), (.017, .045), (.018, .0), (.014, -.004)], 18, cap=False), 'f', 'negro', 'sala', (x, y, TT-.45))
-    finish(lathe([(.012, 0), (.014, -.014), (.029, -.046), (.031, -.064), (.024, -.084), (.010, -.093), (0, -.094)], 26, cap=False), 'f', 'foco', 'sala', (x, y, TT-.452)); LUZ.append((x, y, TT-.60, 42, .12))
+    finish(lathe([(.012, 0), (.014, -.014), (.029, -.046), (.031, -.064), (.024, -.084), (.010, -.093), (0, -.094)], 26, cap=False), 'f', 'plastico', 'sala', (x, y, TT-.452)); LUZ.append((x, y, TT-.60, 9, .12))
 
 def segundo_piso():
     p = puerta2

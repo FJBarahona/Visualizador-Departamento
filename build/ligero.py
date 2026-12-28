@@ -4,6 +4,7 @@ import os, sys
 from PIL import Image
 W = os.path.dirname(os.path.abspath(__file__))+'/../web'
 LADO = {'luz/calle.webp': 1792, 'luz/furn0.webp': 1792, 'luz/furn1.webp': 1536, 'luz/mueb0.webp': 1536, 'luz/mueb1.webp': 1536, 'luz/vista.webp': 3200, 'luz/oeste.webp': 2100,
+        **{'luz/'+n: 512 for n in sorted(os.listdir(W+'/luz')) if n.startswith('env_')},
         'tex/laminado.jpg': 1296, 'tex/laminado_n.jpg': 648, 'tex/cemento.jpg': 512, 'tex/bano_n.jpg': 512}
 t0 = t1 = 0
 for n, w in LADO.items():

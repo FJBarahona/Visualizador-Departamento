@@ -52,7 +52,7 @@ def tablillas(n, filas, por, base, rojo, var, junta, seed, off=(0, .5, .25, .75,
 def laminado(n=2592, filas=12, seed=5):
     """piso de tablas de tres tiras (6.4 x 38.4 cm cada tira): 2.304 m; unas tiras casi negras y otras marrones, y ranura entre tablas"""
     r_ = np.random.default_rng(seed); alb = np.zeros((n, n, 3)); h = np.ones((n, n)); hf = n//filas//3; L = n//6; T = n//2
-    pal = [((.150, .116, .106), .30), ((.294, .186, .152), .48), ((.354, .228, .183), .22)]; w = np.cumsum([q[1] for q in pal]); ult = {}
+    pal = [((.158, .110, .102), .26), ((.268, .162, .132), .50), ((.325, .206, .164), .24)]; w = np.cumsum([q[1] for q in pal]); ult = {}
     for f in range(filas):
         o = int(r_.integers(0, 12)*n/24+(f % 2)*n/9)
         for c in range(2):
@@ -97,18 +97,22 @@ tiles(512, 1, 6, (.105, .100, .100), (.21, .20, .19), .8, 'listelo', .06, 51, 0,
 
 # marmol emperador de la cocina: 2 x 2 piezas de 45 cm
 def celdas(n, k, seed, wx, wy):
-    """distancia al borde de celdas de Voronoi periodicas"""
-    r = np.random.default_rng(seed); J = r.random((k, k, 2)); Y, X = np.mgrid[:n, :n]/n*k; X = X+wx; Y = Y+wy; cx = np.floor(X).astype(int); cy = np.floor(Y).astype(int); f1 = np.full((n, n), 9.); f2 = f1.copy()
+    """celdas de Voronoi periodicas: distancia al borde y un tono al azar para cada una"""
+    r = np.random.default_rng(seed); J = r.random((k, k, 3)); Y, X = np.mgrid[:n, :n]/n*k; X = X+wx; Y = Y+wy; cx = np.floor(X).astype(int); cy = np.floor(Y).astype(int); f1 = np.full((n, n), 9.); f2 = f1.copy(); t = np.zeros((n, n))
     for i in range(-2, 3):
         for j in range(-2, 3):
-            q = J[(cy+i) % k, (cx+j) % k]; d = np.hypot(cx+j+q[..., 0]-X, cy+i+q[..., 1]-Y); f2 = np.where(d < f1, f1, np.minimum(f2, d)); f1 = np.minimum(f1, d)
-    return f2-f1
+            q = J[(cy+i) % k, (cx+j) % k]; d = np.hypot(cx+j+q[..., 0]-X, cy+i+q[..., 1]-Y); f2 = np.where(d < f1, f1, np.minimum(f2, d)); t = np.where(d < f1, q[..., 2], t); f1 = np.minimum(f1, d)
+    return f2-f1, t
+# trozos marrones casi negros, de tamaños distintos, pegados con una masa dorada clara
 n = 1024; f1, f2 = fnoise(n, 1.1, seed=210), fnoise(n, 1.1, seed=211); w = [fnoise(n, 2.1, seed=s) for s in range(200, 208)]; md = [fnoise(n, 1.7, seed=s) for s in range(212, 217)]
-D1 = celdas(n, 15, 3, w[0]*.55+md[0]*.22+f1*.10, w[1]*.55+md[1]*.22+f2*.10); D2 = celdas(n, 33, 4, w[2]*.6+md[2]*.35+f2*.16, w[3]*.6+md[3]*.35+f1*.16)
-oro = np.clip(.38+.34*md[4]+.16*f1, 0, 1)                      # zonas donde la veta se abre en manchas doradas
-g1 = np.exp(-D1*np.clip(9-7.5*oro, 1.6, 9)); g2 = np.exp(-D2*np.clip(9-6*oro, 2.2, 9)); hilo = np.exp(-D1*26)*np.clip(.55+.5*w[5], 0, 1)
-c = np.clip(.38+.18*w[7]+.20*fnoise(n, 1.2, seed=209), 0, 1)[..., None]; a = np.array([.118, .070, .055])*(1-c)+np.array([.215, .132, .098])*c
-v = np.clip(g1*(.30+.62*oro)+g2*.62*oro, 0, .88)[..., None]*np.clip(.86+.2*f2, .4, 1.1)[..., None]; a = a*(1-v)+np.array([.50, .345, .235])*v; h = np.clip(hilo*.62, 0, .7)[..., None]; a = a*(1-h)+np.array([.76, .64, .52])*h
+suave = lambda x, a, b: (lambda q: q*q*(3-2*q))(np.clip((x-a)/(b-a), 0, 1))
+r1, r2 = fnoise(n, 1.35, seed=218), fnoise(n, 1.35, seed=219); oro = np.clip(.46+.30*md[4]+.10*fnoise(n, 1.5, seed=208), 0, 1)
+D1, t1 = celdas(n, 13, 3, w[0]*.55+md[0]*.28+r1*.08, w[1]*.45+md[1]*.28+r2*.08); D2, t2 = celdas(n, 29, 4, w[2]*.7+md[2]*.40+r1*.13, w[3]*.6+md[3]*.40+r2*.13); D3, t3 = celdas(n, 66, 5, md[1]*.8+r2*.35, md[3]*.8+r1*.35)
+u1 = .03+.30*oro; u2 = .04+.40*oro; z = suave(oro, .40, .66); m1 = suave(D1, u1, u1+.24); m2 = suave(D2, u2, u2+.32)*(.55+.45*suave(t2, .1, .5)); m3 = suave(D3, .12, .5)*(t3 > .45)*.75
+tr = np.clip(np.maximum(m1*(1-.85*z), np.maximum(m2*(.35+.65*z), m3*z)), 0, 1)[..., None]     # donde hay trozo oscuro
+tono = np.clip(.10+.62*np.where(m1*(1-.85*z) > m2*z, t1, t2)**1.6+.12*w[7]+.10*f1, 0, 1)[..., None]; oscuro = np.array([.078, .054, .046])*(1-tono)+np.array([.235, .150, .115])*tono
+g = np.clip(.50+.20*md[2]+.17*f2+.10*fnoise(n, .8, seed=221), 0, 1)[..., None]; masa = np.array([.225, .145, .108])*(1-g)+np.array([.500, .378, .275])*g
+a = masa*(1-tr)+oscuro*tr; h = np.clip((np.exp(-D1*26)*np.clip(.7*w[5]-.25, 0, 1)*.6+np.exp(-D2*11)*np.clip(1.5*md[1]-1.7, 0, 1)*.8), 0, .7)[..., None]; a = a*(1-h)+np.array([.76, .68, .59])*h
 X = np.arange(n) % (n//2); d = np.minimum(X, n//2-X); m = np.clip(np.minimum(d[None], d[:, None])-.4, 0, 1)[..., None]
 save(a*m+np.array([.36, .28, .21])*(1-m), 'emperador', 86)
 
@@ -125,6 +129,12 @@ ring = fnoise(n, 1.5, ax=.9, ay=9, seed=71)
 v = fnoise(n, 1.1, ax=1.0, ay=26, seed=72); fib = fnoise(n, .7, ax=1, ay=60, seed=73)
 b = 1+.10*np.sin(ring*4.0)*.6+.06*v+.05*fib
 save(np.clip(b[..., None]*np.array([.72, .70, .68]), 0, 1), 'madera')
+
+# chapa de las puertas: caoba con veta ancha en forma de llama
+u = fnoise(n, 2.3, ax=1.0, ay=3.4, seed=74); w = fnoise(n, 1.2, ax=1.0, ay=16, seed=75); g = 4*np.arange(n)[None]/n+u*1.05+w*.035; q = g*2.5; q = q*2 % 1
+llama = np.where(q < .86, q/.86, (1-q)/.14); poro = np.clip(fnoise(n, .55, ax=1, ay=34, seed=76), -2.5, 2.5); mancha = fnoise(n, 1.7, ax=1, ay=2.4, seed=77)
+k = np.clip(.52-.20*(llama**3-.25)+.055*poro+.13*mancha+.06*np.clip(v, -2, 2), 0, 1)[..., None]
+save(np.array([.175, .080, .070])*(1-k)+np.array([.425, .208, .174])*k, 'puerta')
 
 n = 1024
 c = .80+.02*fnoise(n, 1.3, seed=81)+.012*fnoise(n, .4, seed=82)

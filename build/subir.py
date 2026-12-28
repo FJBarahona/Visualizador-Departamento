@@ -18,6 +18,7 @@ def archivos():
     """todo lo que usa la pagina: lo que nombra plano.json mas lo fijo"""
     p = json.load(open(f'{W}/plano.json')); L = {'index.html', 'app.js', 'estilo.css', 'plano.json', 'compartir.jpg', 'modelo.json', 'modelo_m.json', *p['pesos'], *p['pesosM'], *p.get('pesosF', {}), *('movil/'+n for n in p['ligeros'])}
     if 'const MUEBLES = false' in open(f'{W}/app.js').read(): L -= {'modelo_m.json', *p['pesosM'], *('movil/'+n for n in p['pesosM'])}   # muebles ocultos: no se suben
+    if 'const FOTOS = false' in open(f'{W}/app.js').read(): L -= {*p.get('pesosF', {}), *('movil/'+n for n in p.get('pesosF', {}))}   # lo mismo con la vista de afuera hecha con fotos
     falta = [n for n in L if not n.startswith('movil/') and not os.path.exists(f'{W}/{n}')]
     if falta: sys.exit(f'faltan archivos: {falta}')
     return sorted(n for n in L if os.path.exists(f'{W}/{n}'))
