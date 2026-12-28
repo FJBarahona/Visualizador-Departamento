@@ -149,11 +149,11 @@ async function cargar() {
 }
 
 // ---------- piso, choques y rutas ----------
-const SA = -.74, KO = -.37, PA = -.47, ZI = -.535, UP = 2.8, HS = 3.54 / 19, EX = 8.602, EY = 1.275, EI = 2.775; // EX, EY: eje de la escalera; EI: primer paso
-function alturas(x, y) {
+const SA = -.74, KO = -.37, PA = -.47, ZI = -.535, UP = 2.8, HS = 3.54 / 19, EX = 8.602, EY = 1.275, EI = 2.775, CAIDA = .43; // EX, EY: eje de la escalera; EI: primer paso; CAIDA: lo mas que se baja de un paso
+function alturas(x, y) { // el Dormitorio 3 pasa por encima del primer tramo: ahi hay escalera y piso a la vez
   const o = [];
   if (y < 1.5 && x < 2.609) o.push(PA); else if (y < 2 ? x < 4.735 : y < 3.69 ? x < 4.43 - (y - 2.01) * .06 : x < (y < 3.92 ? 4.955 + (y - 3.69) * .85 : 5.16)) o.push(KO); else if (y >= 2 && y < 3.69 && x < 4.73 + (y - 2) * .012) o.push(ZI); else o.push(SA);
-  if (x > EX && x < 9.75 && y >= EY && y < EI + .06) o.push(SA + HS * max(0, min(6.6, (EI - y) / .25 + .6))); else if (x > EX && y < EY) o.push(SA + HS * (6.6 + 3.4 * atan2(EY - y, x - EX) / (PI / 2)));
+  if (x > EX && x < 9.75 && y >= EY && y < EI + .06) o.push(SA + HS * max(0, min(6.6, (EI - y) / .25 + .6)), UP); else if (x > EX && y < EY) o.push(SA + HS * (6.6 + 3.4 * atan2(EY - y, x - EX) / (PI / 2)));
   else if (x > 6.352 && y < EY) o.push(SA + HS * min(19, 10 + (EX - x) / .25)); else if (!(y < 1.5 && x < 2.649)) o.push(UP);
   return o; }
 const nivelDe = (x, y, k) => k ? UP : alturas(x, y)[0];
@@ -170,7 +170,7 @@ const ve = (x, y, a, b, h) => { const d = hypot(a - x, b - y), n = Math.ceil(d /
 const PASO = .1, nodos = new Map(); const kk = (i, j, z) => i + ',' + j + ',' + (z > 1.7 ? 1 : 0);
 function malla() { // inundacion desde la entrada: solo lo que de verdad se puede caminar
   nodos.clear(); const n0 = { i: 92, j: 34, z: SA, v: [] }, q = [n0]; nodos.set(kk(92, 34, SA), n0);
-  while (q.length) { const a = q.pop(); for (let di = -1; di < 2; di++) for (let dj = -1; dj < 2; dj++) { if (!di && !dj) continue; const i = a.i + di, j = a.j + dj, x = i * PASO, y = j * PASO, z = suelo(x, y, a.z); if (z === null || a.z - z > .43) continue; let b = nodos.get(kk(i, j, z)); if (b && abs(b.z - z) > .5) continue;
+  while (q.length) { const a = q.pop(); for (let di = -1; di < 2; di++) for (let dj = -1; dj < 2; dj++) { if (!di && !dj) continue; const i = a.i + di, j = a.j + dj, x = i * PASO, y = j * PASO, z = suelo(x, y, a.z); if (z === null || a.z - z > CAIDA) continue; let b = nodos.get(kk(i, j, z)); if (b && abs(b.z - z) > .5) continue;
     if (!b) { if (!libre(x, y, z, .2)) continue; b = { i, j, z, v: [] }; nodos.set(kk(i, j, z), b); q.push(b); } a.v.push(b); } }
   for (const n of nodos.values()) n.c = libre(n.i * PASO, n.j * PASO, n.z, .38) ? 1 : 2.2; }
 const cerca = (x, y, z) => { let b, m = 9e9; for (const n of nodos.values()) { const d = hypot(n.i * PASO - x, n.j * PASO - y) + abs(n.z - z) * 1.5; if (d < m) { m = d; b = n; } } return b; };
@@ -285,8 +285,8 @@ function cuadro(t) {
     if (giro.v && !ptr.size) { yo.r += giro.v * dt; giro.v *= Math.exp(-dt * 5.5); if (abs(giro.v) < .03) giro.v = 0; mov = true; }
     if (TACTIL && zoom !== 1 && !ptr.size && (viaje || jo.y)) { zoom += (1 - zoom) * min(1, dt * 3); if (abs(zoom - 1) < .004) zoom = 1; }
     const l = max(1, hypot(f, s)), v = teclas.has('ShiftLeft') || teclas.has('ShiftRight') ? 3.2 : 1.75; f *= v / l; s *= v / l; let vx = cos(yo.r) * f - sin(yo.r) * s, vy = sin(yo.r) * f + cos(yo.r) * s; if (jo.y < -.3) { const b = esquiva(atan2(vy, vx)); if (b) { const w = hypot(vx, vy), h = atan2(vy, vx) + b; vx = cos(h) * w; vy = sin(h) * w; yo.r += Math.sign(b) * min(abs(b), 1.1) * dt * 1.6; } } const a = 1 - Math.exp(-dt * 11); vel.x += (vx - vel.x) * a; vel.y += (vy - vel.y) * a;
-    if (hypot(vel.x, vel.y) > .01) { const p = { x: yo.x + vel.x * dt, y: yo.y + vel.y * dt, z: yo.z }; empuja(p, .19); const z = suelo(p.x, p.y, yo.z); if (z !== null && libre(p.x, p.y, yo.z, .12)) { yo.x = p.x; yo.y = p.y; yo.z = z; } mov = true; }
-    if (viaje) { const q = viaje; q.v = min(q.vm, q.v + dt * 2.6, sqrt(2 * 2.2 * max(.004, q.t - q.s))); q.s = min(q.t, q.s + q.v * dt); let i = 1; while (i < q.L.length - 1 && q.L[i] < q.s) i++; const A = q.p[i - 1], B = q.p[i], u = q.L[i] > q.L[i - 1] ? (q.s - q.L[i - 1]) / (q.L[i] - q.L[i - 1]) : 1; yo.x = A.x + (B.x - A.x) * u; yo.y = A.y + (B.y - A.y) * u; const z = suelo(yo.x, yo.y, yo.z); if (z !== null) yo.z = z;
+    if (hypot(vel.x, vel.y) > .01) { const p = { x: yo.x + vel.x * dt, y: yo.y + vel.y * dt, z: yo.z }; empuja(p, .19); const z = suelo(p.x, p.y, yo.z); if (z !== null && yo.z - z < CAIDA && libre(p.x, p.y, yo.z, .12)) { yo.x = p.x; yo.y = p.y; yo.z = z; } mov = true; }
+    if (viaje) { const q = viaje; q.v = min(q.vm, q.v + dt * 2.6, sqrt(2 * 2.2 * max(.004, q.t - q.s))); q.s = min(q.t, q.s + q.v * dt); let i = 1; while (i < q.L.length - 1 && q.L[i] < q.s) i++; const A = q.p[i - 1], B = q.p[i], u = q.L[i] > q.L[i - 1] ? (q.s - q.L[i - 1]) / (q.L[i] - q.L[i - 1]) : 1; yo.x = A.x + (B.x - A.x) * u; yo.y = A.y + (B.y - A.y) * u; const z = suelo(yo.x, yo.y, yo.z); if (z !== null && yo.z - z < CAIDA) yo.z = z;
       if (!q.libre) { let j = i; while (j < q.L.length - 1 && q.L[j] < q.s + .9) j++; const D = q.p[j], resto = q.t - q.s; let r = resto > .7 ? atan2(D.y - yo.y, D.x - yo.x) : (q.rumbo ?? yo.r); const k = 1 - Math.exp(-dt * (resto > .7 ? 3.2 : 3)); yo.r += ang(r - yo.r) * k; const sube = resto > .7 ? max(-.35, min(.3, (D.z - yo.z) * .35)) : (q.rumbo == null ? -.04 : q.mira + .03); yo.p += (sube - .03 - yo.p) * min(1, dt * 2.5); if (q.t - q.s < .01 && (q.rumbo == null || abs(ang(q.rumbo - yo.r)) < .02)) { viaje = null; uni.marca.visible = false; q.fin?.(); } } else if (q.t - q.s < .01) { viaje = null; uni.marca.visible = false; q.fin?.(); }
       mov = true; }
     if (guia?.t) { if (!quieto) { yo.r += dt * .10 * (guia.n % 2 ? 1 : -1); mov = true; } if (t > guia.t) { guia.t = 0; pasoGuia(); } }
