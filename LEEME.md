@@ -9,7 +9,7 @@
 | Prueba de huecos | `python huecos.py` (debe dar casi 0) |
 | Mapas UV | `python hornear.py uv` |
 | Exportar | `python exportar.py` (al final corre `ligero.py` y `pesos.py`) |
-| Luz | `bash todo.sh python` (cerca de una hora) y luego `python ligero.py` y `python pesos.py` |
+| Luz | `bash todo.sh python` (cerca de dos horas) y luego `python ligero.py` y `python pesos.py` |
 
 - `casco.py`: muros, vanos y niveles, en metros. Todo corregido con las fotos.
 - `piso1.py`: todo lo fijo del primer piso (plataforma, escalera, cocina, patio, baño, ventanas, cortinas, puerta).
@@ -18,9 +18,15 @@
 - `barrio.py`: lo que se ve por las ventanas, armado a mano según las fotos y las vistas de la calle. La vereda, la pista, la reja y el poste son 3D de verdad (grupo `calle`); lo lejano se hornea en dos panoramas (`vista`, `oeste`) con su distancia (`vista_d`, `oeste_d`), para que se mueva bien al caminar.
 - `materiales.json`: colores y acabados, compartidos por Blender y la página.
 
+La vista amoblada está lista pero oculta: para mostrarla, poner `MUEBLES = true` al inicio de `web/app.js`.
+
 Hay dos juegos de luz: vacío (`shell0`, `shell1`, `furn0`, `furn1`) y amoblado (`shell0m`, `shell1m`, `mueb0`, `mueb1`). La página baja los muebles (`modelo_m.json`) solo cuando alguien toca Amoblado.
 
-En celular la página usa las texturas reducidas de `web/movil/` (las crea `ligero.py`), abre las imágenes de una en una y recuerda dónde estabas: si el teléfono la cierra por memoria, vuelve al mismo cuarto con menos calidad. Se camina con el círculo o con dos toques en el piso.
+En celular la página usa las texturas reducidas de `web/movil/` (las crea `ligero.py`), abre las imágenes de una en una y recuerda dónde estabas: si el teléfono la cierra por memoria, vuelve al mismo cuarto con menos calidad. Cada puerta tiene un letrero que se toca para ir a ese cuarto; con el círculo se avanza y se gira usando un solo pulgar.
+
+`hornear.py repaso` recalcula con muchas más muestras los roperos y los rincones oscuros, donde el ruido dejaba manchas. `todo.sh` ya lo incluye.
+
+Para subir la página a Vercel: `VERCEL_TOKEN=... python build/subir.py <proyecto> <dirección>`.
 
 Si cambia la geometría hay que repetir UV y luz. Si solo cambia un color, basta con exportar.
 

@@ -96,6 +96,46 @@ if cmd == 'bake':
     if g.startswith('shell'): h_ = tapado(o, W); a.reshape(W, W, 4)[h_] = (0, 0, 0, 1); print('tapado', round(h_.mean(), 3))
     np.save(f'{B}/{g}{"m" if AMO and g not in MOB else ""}.npy', a.reshape(W, W, 4)); a = a.reshape(-1, 4); k = a[:, 3] > .5
     print('BAKE', g, round(time.time()-t0), 's cubierto', round(k.mean(), 2), 'p50/99/99.9', np.percentile(a[k, :3].max(1), (50, 99, 99.9)).round(2))
+ROPEROS = [(3.15, 3.92, 3.98, 5.58), (6.38, 2.34, 8.07, 3.12), (9.68, 4.50, 10.52, 5.96)]   # x0 y0 x1 y1, segundo piso
+if os.environ.get('ROPERO'): ROPEROS = [ROPEROS[int(os.environ['ROPERO'])]]
+def ruido(a):
+    """diferencia entre texeles vecinos dividida por la luz del lugar: alta donde entra poca luz y faltan muestras"""
+    def caja(x, r): x = np.pad(x.astype(np.float64), ((r+1, r), (r+1, r))).cumsum(0).cumsum(1); n = 2*r+1; return x[n:, n:]-x[:-n, n:]-x[n:, :-n]+x[:-n, :-n]
+    k = (a[..., 3] > .5) & (a[..., :3].max(2) > 1e-4); m = a[..., :3].mean(2); d = np.zeros(m.shape); n = np.zeros(m.shape)
+    for q in ((0, 1), (1, 0)): o = np.roll(k, q, (0, 1)) & k; d += np.where(o, (m-np.roll(m, q, (0, 1)))**2, 0); n += o
+    return np.where(k, np.sqrt(np.maximum(caja(d, 3), 0)/np.maximum(caja(n, 3), 1)/2)/np.maximum(caja(m*k, 3)/np.maximum(caja(k, 3), 1), 1e-3), 0)
+if cmd == 'repaso':   # vuelve a hornear con muchas mas muestras los roperos y, en el casco, los demas rincones con ruido
+    g, s1, s2 = sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); AMO = sys.argv[-1] == 'm'; f = f'{B}/{g}{"m" if AMO else ""}.npy'; a = np.load(f); W = a.shape[0]; R = ruido(a); o = bpy.data.objects[g]
+    for q in MOB:
+        if q in bpy.data.objects: bpy.data.objects[q].hide_render = not AMO
+    if not os.path.exists(f+'.orig'): np.save(open(f+'.orig', 'wb'), a)
+    casco = g.startswith('shell'); T = tapado(o, W) if casco else None; bm = bmesh.new(); bm.from_mesh(o.data)
+    if casco:   # se corta en cubos de 40 cm para repasar solo lo necesario
+        P = np.array([v.co for v in bm.verts])
+        for e in range(3):
+            for v in np.arange(P[:, e].min()+.21, P[:, e].max(), .4): n = [0, 0, 0]; n[e] = 1; p = [0, 0, 0]; p[e] = v; bmesh.ops.bisect_plane(bm, geom=bm.verts[:]+bm.edges[:]+bm.faces[:], dist=1e-5, plane_co=p, plane_no=n)
+    lay = bm.loops.layers.uv['lm']; cual = np.zeros(len(bm.faces), int)
+    for i, q in enumerate(bm.faces):
+        c0 = q.calc_center_median(); uv = np.array([l[lay].uv for l in q.loops])*W; m = uv.mean(0); t = np.concatenate([m+(uv-m)*k for k in (0, .3, .6, .85)]).astype(int).clip(0, W-1)
+        if c0.z > 2.75 and any(x0 < c0.x < x1 and y0 < -c0.y < y1 for x0, y0, x1, y1 in ROPEROS): cual[i] = 1
+        elif casco and np.median(R[t[:, 1], t[:, 0]]) > .5 and not T[t[:, 1], t[:, 0]].all(): cual[i] = 2
+    print('REPASO', g, 'caras', len(cual), 'roperos', (cual == 1).sum(), 'rincones', (cual == 2).sum(), flush=True); bm.faces.ensure_lookup_table(); L = []
+    for v in (0, 1, 2):
+        b = bm.copy(); b.faces.ensure_lookup_table(); bmesh.ops.delete(b, geom=[b.faces[i] for i in np.flatnonzero(cual != v)], context='FACES'); me = o.data.copy(); b.to_mesh(me); b.free(); p = bpy.data.objects.new(f'{g}_{v}', me); p.matrix_world = o.matrix_world; bpy.context.collection.objects.link(p); L.append(p)
+    o.hide_render = True; o.hide_set(True); c.use_adaptive_sampling = False; c.sample_clamp_indirect = 3
+    for p, spp in ((L[1], s1), (L[2], s2)):
+        if not len(p.data.polygons): continue
+        im = bpy.data.images.new('lm', W, W, float_buffer=True, alpha=True); im.generated_color = (0, 0, 0, 0)
+        for m in p.data.materials:
+            n = m.node_tree.nodes.new('ShaderNodeTexImage'); n.image = im; m.node_tree.nodes.active = n
+        p.data.uv_layers.active = p.data.uv_layers['lm']; c.samples = spp
+        for q in bpy.context.view_layer.objects: q.select_set(q == p)
+        bpy.context.view_layer.objects.active = p; bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=0, use_clear=True, uv_layer='lm')
+        b = np.empty(W*W*4, np.float32); im.pixels.foreach_get(b); b = b.reshape(W, W, 4); k = b[..., 3] > .5
+        if casco: b[T] = (0, 0, 0, 1)
+        r0 = np.median(R[k]); a[k] = b[k]; np.save(f, a)
+        if casco and p is L[1]: q = f'{B}/{g}_rop.npy'; np.save(q, k | (np.load(q) if os.path.exists(q) else False))   # limpiar.py cuida los bordes de los paneles
+        print('REPASO', g, p.name, spp, 'muestras', round(k.mean(), 3), 'ruido', round(float(r0), 2), '->', round(float(np.median(ruido(a)[k])), 2), round(time.time()-t0), 's', flush=True)
 if cmd in ('sondas', 'fondo', 'vista', 'oeste'):
     base = json.load(open(f'{H}/base.json')); cam = bpy.data.cameras.new('p'); cam.type = 'PANO'; cam.panorama_type = 'EQUIRECTANGULAR'; q = bpy.data.objects.new('p', cam); bpy.context.collection.objects.link(q); s.camera = q; q.rotation_euler = (math.pi/2, 0, 0)
     s.render.image_settings.file_format = 'OPEN_EXR'; s.view_settings.view_transform = 'Raw'; c.samples = int(sys.argv[2]); c.use_denoising = True; cam.clip_start = .02

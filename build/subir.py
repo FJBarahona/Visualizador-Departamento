@@ -1,0 +1,28 @@
+# Sube web/ a Vercel: python subir.py <nombre-del-proyecto> [direccion publica para la vista previa del enlace]
+# La clave sale de VERCEL_TOKEN; nunca se guarda en el repositorio
+import hashlib, json, os, sys, time, urllib.request, urllib.error
+W = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web'); NOMBRE = sys.argv[1]; URL = sys.argv[2].rstrip('/') if len(sys.argv) > 2 else ''
+def api(metodo, ruta, cuerpo=None, **cab):
+    h = {'Authorization': 'Bearer '+os.environ.get('VERCEL_TOKEN', 'x'), 'User-Agent': 'subir.py', 'Content-Type': 'application/json', **cab}
+    for i in range(4):
+        try: return json.load(urllib.request.urlopen(urllib.request.Request('https://api.vercel.com'+ruta, cuerpo if isinstance(cuerpo, (bytes, type(None))) else json.dumps(cuerpo).encode(), h, method=metodo), timeout=120))
+        except urllib.error.HTTPError as e:
+            t = e.read().decode()[:400]
+            if e.code < 500 and e.code != 429 or i == 3: sys.exit(f'{ruta}: {e.code} {t}')
+        except urllib.error.URLError as e:
+            if i == 3: sys.exit(f'{ruta}: {e}')
+        time.sleep(3*(i+1))
+def archivos():
+    """todo lo que usa la pagina: lo que nombra plano.json mas lo fijo"""
+    p = json.load(open(f'{W}/plano.json')); L = {'index.html', 'app.js', 'estilo.css', 'plano.json', 'compartir.jpg', 'modelo.json', 'modelo_m.json', *p['pesos'], *p['pesosM'], *('movil/'+n for n in p['ligeros'])}
+    return sorted(n for n in L if os.path.exists(f'{W}/{n}'))
+F = []
+for n in archivos():
+    b = open(f'{W}/{n}', 'rb').read()
+    if n == 'index.html' and URL: b = b.replace(b'content="compartir.jpg"', f'content="{URL}/compartir.jpg"'.encode())   # WhatsApp y Facebook piden la direccion completa
+    s = hashlib.sha1(b).hexdigest(); api('POST', '/v2/files', b, **{'Content-Type': 'application/octet-stream', 'x-vercel-digest': s}); F.append(dict(file=n, sha=s, size=len(b)))
+v = json.dumps({'headers': [{'source': '/(luz|tex|movil)/(.*)', 'headers': [{'key': 'Cache-Control', 'value': 'public, max-age=86400, stale-while-revalidate=604800'}]}]}).encode()
+s = hashlib.sha1(v).hexdigest(); api('POST', '/v2/files', v, **{'Content-Type': 'application/octet-stream', 'x-vercel-digest': s}); F.append(dict(file='vercel.json', sha=s, size=len(v)))
+d = api('POST', '/v13/deployments?skipAutoDetectionConfirmation=1', dict(name=NOMBRE, files=F, target='production', projectSettings=dict(framework=None, buildCommand=None, outputDirectory=None, installCommand=None)))
+while d.get('readyState') not in ('READY', 'ERROR', 'CANCELED'): time.sleep(3); d = api('GET', '/v13/deployments/'+d['id'])
+print(d['readyState'], len(F), 'archivos', round(sum(f['size'] for f in F)/1e6, 1), 'MB', ' '.join('https://'+a for a in d.get('alias', [])) or d.get('url'))

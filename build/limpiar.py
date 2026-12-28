@@ -11,10 +11,18 @@ def fill(a, k, n=14):
     return a, k
 def caja(x, r):
     x = np.pad(x.astype(np.float32), ((r+1, r), (r+1, r))).cumsum(0).cumsum(1); n = 2*r+1; return x[n:, n:]-x[:-n, n:]-x[n:, :-n]+x[:-n, :-n]
-def visible(a, casco=False):
+def surcos(m, k, r=3):
+    """rayas oscuras muy finas: donde un panel o una repisa se apoya en la pared, los texeles a medio tapar dejan el borde ondulado"""
+    l = caja(m*k, 1)/np.maximum(caja(k, 1), 1); D = l
+    for e in (0, 1): D = np.max([np.roll(D, q, e) for q in range(-r, r+1)], 0)
+    E = D
+    for e in (0, 1): E = np.min([np.roll(E, q, e) for q in range(-r, r+1)], 0)
+    return k & (np.minimum(l, m) < .62*E)
+def visible(a, casco=False, ropero=None):
     """texeles utiles: descarta lo tapado por otras piezas (negro) y su borde a medio tapar, que si no mancha las juntas con lineas oscuras"""
     v = a[..., 3] > .5; m = a[..., :3].max(2); n = v & (m <= 1e-4); nucleo = n & (caja(v & ~n, 1) < .5); luz = caja(m*v, 2)/np.maximum(caja(v, 2), 1)
     t = n & ((caja(nucleo, 1) > .5) | (luz > (.004 if casco else .05))); u = v & ~t; ref = caja(m*u, 3)/np.maximum(caja(u, 3), 1)
+    if ropero is not None: u &= ~(surcos(m, u) & ropero)
     if casco: return u & ~((caja(t, 1) > .5) | (caja(t, 2) > .5) & (m < .8*ref))   # en el casco, lo que toca una zona tapada se rehace entero desde lo visible
     return u & ~((caja(t, 1) > .5) & (m < .62*ref))
 def denoise(a):
@@ -90,7 +98,7 @@ for g in sys.argv[1:]:
             for _ in range(2): e = np.pad(d, 1, 'edge'); d = (e[1:-1, 1:-1]*2+e[:-2, 1:-1]+e[2:, 1:-1]+e[1:-1, :-2]+e[1:-1, 2:])/6
             v = np.round(np.sqrt(np.clip(4*d, 0, 1))*255).astype(np.uint8); Image.fromarray(np.repeat(v[::-1, :, None], 3, 2)).save(f'{OUT}/{g}_d.webp', lossless=True, method=6); print(g, 'cerca', round(1/d.max(), 1), 'm')
         continue
-    a = np.load(f'{B}/{g}.npy'); k = visible(a, g.startswith('shell')); a = a[..., :3]*k[..., None]; n = caja(k, 3); a = np.where(k[..., None] | (n < 1)[..., None], a, np.dstack([caja(a[..., c], 3)/np.maximum(n, 1) for c in range(3)])).astype(np.float32); a, _ = fill(a, k | (n > 0), 5); b = denoise(a); assert abs(b.mean()-a.mean()) < .1*a.mean()+.01, (b.mean(), a.mean())
+    a = np.load(f'{B}/{g}.npy'); q = f'{B}/{g[:6]}_rop.npy'; k = visible(a, g.startswith('shell'), np.load(q) if g.startswith('shell') and os.path.exists(q) else None); a = a[..., :3]*k[..., None]; n = caja(k, 3); a = np.where(k[..., None] | (n < 1)[..., None], a, np.dstack([caja(a[..., c], 3)/np.maximum(n, 1) for c in range(3)])).astype(np.float32); a, _ = fill(a, k | (n > 0), 5); b = denoise(a); assert abs(b.mean()-a.mean()) < .1*a.mean()+.01, (b.mean(), a.mean())
     if g == 'calle': b, _ = fill(b*k[..., None], k, 12); cod(b, f'{OUT}/calle.webp', 84, 8.0); print(g, 'ok', b[k].mean(0).round(3), os.path.getsize(f'{OUT}/calle.webp')//1024, 'KB'); continue
     b = alisa(alisa(b, k, 8, .15), k, 6, .28) if g.startswith('shell') else alisa(b, k, 4, .08)   # la segunda pasada borra las motas que inventa el filtro de ruido
     if g.startswith('shell'): b = bordes(b, k)

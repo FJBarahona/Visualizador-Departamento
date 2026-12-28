@@ -4,6 +4,9 @@ const $ = id => document.getElementById(id), { PI, min, max, abs, hypot, sin, co
 const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const LM = 6, ENV = 16, FONDO = 8, FUERA = .55;              // escalas de la luz horneada (raiz cuadrada en 8 bits)
 
+// La vista con muebles esta lista pero oculta: con true vuelven a salir los botones Vacío y Amoblado
+const MUEBLES = false; for (const e of document.querySelectorAll('[data-muebles]')) e.hidden = !MUEBLES;
+
 // ---------- celular: menos memoria, y volver al mismo sitio si el telefono recarga la pagina ----------
 const TACTIL = matchMedia('(pointer:coarse)').matches; document.documentElement.classList.toggle('tactil', TACTIL);
 const CLAVE = 'recorrido', lee = () => { try { return JSON.parse(localStorage.getItem(CLAVE)); } catch { return null; } }, anota = v => { try { localStorage.setItem(CLAVE, JSON.stringify(v)); } catch { /* sin permiso: no se recuerda */ } };
@@ -24,6 +27,8 @@ const V = [ // nombre, x, y, piso, rumbo (0 este, 90 calle), clave de area, incl
   ['Dormitorio 2', 5.7, 3.1, 1, 66, 'Dormitorio 2', -.15], ['Dormitorio 3', 8.3, 1.7, 1, 68, 'Dormitorio 3', -.13], ['Baño del pasillo', 5.0, .6, 1, 148, 'Baño del pasillo', -.3]];
 const ZONAS = [[['Escalera', 8.55, .1, 9.8, 2.85], ['Patio lavandería', .1, -.2, 2.66, 1.55], ['Baño de visita', 2.7, .85, 3.98, 2.75], ['Cocina', .1, 1.5, 4.05, 5.7], ['Cocina', 4, 3.69, 5.17, 5.8], ['Cocina', 4, 1.2, 4.74, 3.7], ['Entrada', 8.9, 2.85, 9.8, 3.95], ['Sala', 4.7, .1, 9.8, 6.5]],
   [['Baño dormitorio 1', 4.0, 3.92, 5.12, 6.4], ['Baño del pasillo', 2.7, .1, 5.19, 1.9], ['Pasillo', 5.18, .1, 6.4, 2.97], ['Escalera', 6.35, .1, 9.8, 1.3], ['Dormitorio 2', 5.2, 2.95, 8.07, 6.3], ['Dormitorio 3', 6.4, 1.3, 11, 7.4], ['Dormitorio 1', 0, 1.6, 5.2, 5.6]]];
+// puertas: donde flota el letrero, ambiente al que llevan y a donde se vuelve desde adentro
+const PUERTAS = [[4.5, 3.3, 0, 3, 1], [3.93, 2.38, 0, 5, 3], [2.1, 1.5, 0, 4, 3], [9.15, 2.55, 0, 6, 6, 'Segundo piso'], [6.55, .72, 1, 1, 1, 'Primer piso'], [5.27, 2.42, 1, 7, 6], [5.8, 3.0, 1, 9, 6], [6.5, 1.8, 1, 10, 6], [5.12, .6, 1, 11, 6], [4.8, 3.95, 1, 8, 7]];
 const CORTE = [2.18, 5.35];                       // altura a la que se corta cada piso en la maqueta
 
 // ---------- carga ----------
@@ -186,8 +191,9 @@ let sitio = null; // ultimo ambiente pedido: su nombre se queda mientras no te m
 const irA = i => { sitio = i; zoom = 1; const [, x, y, k, r, , m] = V[i]; ir(x, y, nivelDe(x, y, k), r * PI / 180, null, m); };
 const txGuia = () => { $('bGuia').textContent = guia ? 'Detener' : innerWidth < 560 ? 'Guiado' : 'Recorrido guiado'; };
 function hoja() { const h = $('hoja'); if (!h.open) { for (const b of $('hLista').querySelectorAll('button')) b.ariaPressed = !maq.on && b.textContent === zona(); h.showModal(); h.scrollTop = 0; } }
-function parar() { viaje = null; if (guia) { guia = null; txGuia(); } }
+function parar() { viaje = null; uni.marca.visible = false; if (guia) { guia = null; txGuia(); } }
 const ORDEN = [0, 1, 3, 4, 5, 2, 6, 11, 7, 8, 9, 10];
+function salta(d) { const i = viaje && sitio !== null ? sitio : V.findIndex(v => v[0] === zona()), n = ORDEN.indexOf(max(0, i)); parar(); irA(ORDEN[(n + d + ORDEN.length) % ORDEN.length]); }
 function guiar() { if (guia) { parar(); return; } if (maq.on) caminar(); guia = { n: 0, t: 0 }; txGuia(); pasoGuia(); }
 function pasoGuia() { if (!guia) return; zoom = 1; if (guia.n >= ORDEN.length) { parar(); return; } guia.t = 0; const i = sitio = ORDEN[guia.n++], [, x, y, k, r, , m] = V[i], g = guia; ir(x, y, nivelDe(x, y, k), r * PI / 180, () => { if (guia === g) guia.t = performance.now() + 2600; }, m); }
 
@@ -212,21 +218,42 @@ function mapa() { if (!mini.width || maq.on) return; if (mini.width < 20) mapaBa
 mini.addEventListener('click', e => { if (TACTIL) { hoja(); return; } const b = mini.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * (MX[2] - MX[0]) + MX[0], y = (e.clientY - b.top) / b.height * (MX[3] - MX[1]) + MX[1]; parar(); ir(x, y, nivel() ? UP : SA, null); });
 
 // ---------- controles ----------
-const ptr = new Map(); let toque = null, pin = 0, dedo = null; const ray = new T.Raycaster();
+const ptr = new Map(), giro = { v: 0, t: 0 }; let toque = null, pin = 0, dedo = null, meta = null; const ray = new T.Raycaster();
 function destino(h) { const p = h.point, z = alturas(p.x, p.z).find(a => abs(a - p.y) < .13); return h.face.normal.y > .6 && z !== undefined ? { x: p.x, y: p.z, z } : null; }   // solo piso y gradas: tocar una pared o el techo no te lleva a ningun lado
 function apunta(e) { ray.setFromCamera(new T.Vector2(e.clientX / W * 2 - 1, 1 - e.clientY / HH * 2), cam); const pl = maq.on ? CORTE[maq.piso] : 99; return ray.intersectObjects([GR.shell0, GR.shell1, GR.furn0, GR.furn1, ...(amoblado ? [GR.mueb0, GR.mueb1] : [])], true).find(h => h.point.y < pl && h.object.material.transparent !== true); }
 const agarra = (el, e) => { try { el.setPointerCapture(e.pointerId); } catch { /* el dedo ya se levanto */ } };
-let doble = null; // en pantalla tactil se camina con dos toques: uno solo se da sin querer
-lz.addEventListener('pointerdown', e => { agarra(lz, e); lz.focus({ preventScroll: true }); ptr.set(e.pointerId, [e.clientX, e.clientY]); toque = ptr.size === 1 && dedo === null ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pin = hypot(a[0] - b[0], a[1] - b[1]); } });
-lz.addEventListener('pointermove', e => { const a = ptr.get(e.pointerId); if (!a) return; const dx = e.clientX - a[0], dy = e.clientY - a[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]); if (toque && hypot(e.clientX - toque.x, e.clientY - toque.y) > 8) toque = doble = null; if (document.body.classList.contains('inicio')) return;
+lz.addEventListener('pointerdown', e => { giro.v = 0; agarra(lz, e); lz.focus({ preventScroll: true }); ptr.set(e.pointerId, [e.clientX, e.clientY]); toque = ptr.size === 1 && dedo === null ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pin = hypot(a[0] - b[0], a[1] - b[1]); } });
+lz.addEventListener('pointermove', e => { const a = ptr.get(e.pointerId); if (!a) return; const dx = e.clientX - a[0], dy = e.clientY - a[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]); if (toque && hypot(e.clientX - toque.x, e.clientY - toque.y) > 9) toque = null; if (document.body.classList.contains('inicio')) return;
   if (ptr.size === 2) { const [p, q] = [...ptr.values()], d = hypot(p[0] - q[0], p[1] - q[1]); acercar(pin / d); pin = d; return; }
-  if (maq.on) { maq.a += dx * .006; maq.e = max(.3, min(1.5, maq.e + dy * .005)); } else { const k = cam.fov / HH * PI / 180 * 1.15; if (guia) parar(); if (viaje) viaje.libre = true; yo.r -= dx * k; yo.p = max(-1.2, min(1.2, yo.p + dy * k)); } sucio = 3; });
-const suelta = e => { ptr.delete(e.pointerId); if (!toque || e.type !== 'pointerup' || performance.now() - toque.t > (e.pointerType === 'mouse' ? 450 : 280) || document.body.classList.contains('inicio')) return; toque = null; const ya = performance.now();
-  if (e.pointerType !== 'mouse' && !maq.on) { const d = doble && ya - doble.t < 400 && hypot(e.clientX - doble.x, e.clientY - doble.y) < 36; doble = d ? null : { t: ya, x: e.clientX, y: e.clientY }; if (!d) return; }
+  if (maq.on) { maq.a += dx * .006; maq.e = max(.3, min(1.5, maq.e + dy * .005)); } else { const k = cam.fov / HH * PI / 180 * 1.15, kx = e.pointerType === 'mouse' ? k : max(k, (W > HH ? 165 : 135) / W * PI / 180); if (guia) parar(); if (viaje) viaje.libre = true; yo.r -= dx * kx;   // con el dedo, cruzar la pantalla da casi media vuelta
+    { const t = performance.now(), d = max(4, t - giro.t); giro.v = d > 90 ? 0 : giro.v * .6 - dx * kx / d * 400; giro.t = t; } yo.p = max(-1.2, min(1.2, yo.p + dy * k)); } sucio = 3; });
+const suelta = e => { ptr.delete(e.pointerId); if (e.pointerType === 'mouse' || quieto || performance.now() - giro.t > 70 || abs(giro.v) < .35) giro.v = 0; else giro.v = max(-4.5, min(4.5, giro.v)); if (!toque || e.type !== 'pointerup' || performance.now() - toque.t > 450 || document.body.classList.contains('inicio')) return; toque = null; const l = letrero(e.clientX, e.clientY); if (l) { l.va(); return; }
   const h = apunta(e); if (!h) return; const p = h.point;
   if (maq.on) { const n = cerca(p.x, p.z, maq.piso ? UP : SA); Object.assign(yo, { x: n.i * PASO, y: n.j * PASO, z: n.z, ojo: n.z, r: maq.a + PI, p: -.05 }); const v = V.find(a => a[0] === zona()); if (v) { yo.r = v[4] * PI / 180; yo.p = v[6] ?? -.07; } caminar(); return; }
-  const d = destino(h); if (!d) return; parar(); sitio = null; ir(d.x, d.y, d.z, null); if (viaje) { uni.marca.position.set(viaje.x, viaje.z + .02, viaje.y); uni.marca.visible = true; } };
+  const d = destino(h); if (!d) { meta = null; return; } if (e.pointerType === 'mouse') { vaA(d); return; }
+  if (viaje || guia) return; meta = { ...d, t: performance.now() }; uni.marca.position.set(d.x, d.z + .02, d.y); uni.marca.visible = true; sucio = 3; };   // con el dedo, el primer toque solo marca el punto: camina al tocar "Ir aquí"
+function vaA(d) { parar(); meta = sitio = null; ir(d.x, d.y, d.z, null); if (viaje) { uni.marca.position.set(viaje.x, viaje.z + .02, viaje.y); uni.marca.visible = true; } }
+
+// ---------- letreros: el nombre de cada cuarto flota en su puerta; en la maqueta, sobre cada ambiente ----------
+const LE = $('letreros'), letras = [], q3 = new T.Vector3(); let ultimo = 0, iba = false;
+const nuevo = o => { const e = document.createElement('span'); LE.append(e); letras.push(Object.assign(o, { e, ver: false, ok: false, x: 0, y: 0, tx: '' })); return o; };
+for (const [x, y, k, a, b, tx] of PUERTAS) nuevo({ px: x, py: y, k, maqueta: false, de: k ? tx ? ['Pasillo', 'Escalera'] : [V[a][0], V[b][0], b === 6 ? 'Escalera' : ''] : null, nombre: () => tx ?? V[zona() === V[a][0] ? b : a][0], va() { const i = zona() === V[a][0] ? b : a; ocultaPista(); parar(); irA(i); } });
+for (const [i, a, b] of [[1, 7.2, 3.7], [3, 2.2, 3.5], [4, 1.4, .8], [5, 3.35, 1.75], [6, 5.8, 1.6], [7, 2.5, 3.6], [8, 4.55, 5.2], [9, 6.6, 4.7], [10, 8.9, 3.6], [11, 3.9, .95]]) nuevo({ px: a, py: b, k: V[i][3], maqueta: true, nombre: () => V[i][0], va() { $('c' + i).onclick(); } });
+const irAqui = nuevo({ aqui: true, nombre: () => 'Ir aquí', va() { ocultaPista(); vaA(meta); } });
+const letrero = (x, y) => letras.filter(l => l.ver && abs(x - l.x) < l.w / 2 + 8 && abs(y - l.y) < 29).sort((a, b) => hypot(a.x - x, a.y - y) - hypot(b.x - x, b.y - y))[0] ?? (irAqui.ver && hypot(x - irAqui.x, y - irAqui.y - 46) < 44 ? irAqui : null);
+function letreros(t) { const ini = document.body.classList.contains('inicio'), k = nivel(), z0 = zona(), puestos = []; if (meta && (t - meta.t > 6000 || viaje || maq.on || hypot(vel.x, vel.y) > .2)) { meta = null; if (!viaje) uni.marca.visible = false; }
+  const mira = t - ultimo > 120 || iba && !viaje; iba = !!viaje; if (mira) ultimo = t; const arr = W < 821 || HH < 461 ? 118 : 90, L = [];
+  for (const l of letras) { let s = false, d = 0; if (l.aqui) { s = !!meta; if (s) q3.set(meta.x, meta.z, meta.y); } else if (l.maqueta) { s = maq.on && !ini && l.k === maq.piso; if (s) q3.set(l.px, (l.k ? UP : SA) + .5, l.py); }
+    else { s = !maq.on && !viaje && !guia && l.k === k && (!l.de || l.de.includes(z0)); if (s) { d = hypot(l.px - yo.x, l.py - yo.y); const z = l.k ? UP : l.py > 2.5 && l.px > 5 ? SA : -.37; if (mira) l.ok = d > .75 && d < 8.5 && ve(yo.x, yo.y, l.px + (yo.x - l.px) * .55 / d, l.py + (yo.y - l.py) * .55 / d, z + 1.3); s = l.ok; q3.set(l.px, z + 1.22, l.py); } }
+    if (s) { q3.project(cam); s = q3.z < 1 && abs(q3.x) < 1.05; } if (s) { l.x = (q3.x + 1) / 2 * W; l.y = (1 - q3.y) / 2 * HH - (l.aqui ? 46 : 0); const tx = l.nombre(); if (tx !== l.tx) { l.e.textContent = l.tx = tx; l.w = l.e.offsetWidth; } l.x = max(l.w / 2 + 10, min(W - l.w / 2 - 10, l.x)); s = l.y > arr && l.y < HH - 96; }
+    l.d = l.aqui ? -1 : d; if (s) L.push(l); else if (l.ver) { l.ver = false; l.e.className = ''; } }
+  L.sort((a, b) => a.d - b.d); const alto = maq.on ? 34 : 44; for (const l of L) { const o = [0, alto, -alto].find(o => !puestos.some(p => abs(p.x - l.x) < (p.w + l.w) / 2 + 6 && abs(p.y - l.y - o) < alto - 1)), s = o !== undefined; if (s) { l.y += o;   // si dos se tapan, el mas lejano se corre un poco
+    puestos.push(l); l.e.style.transform = `translate(${l.x.toFixed(1)}px,${l.y.toFixed(1)}px) translate(-50%,-50%)`; } if (s !== l.ver) { l.ver = s; l.e.className = s ? 'ver' : ''; } } }
+let pista = false; function ocultaPista() { if (pista) { pista = false; $('pista').hidden = true; } }
+function daPista() { if (!TACTIL || leePista()) return; pista = true; $('pista').hidden = false; setTimeout(ocultaPista, 9000); }
+const leePista = () => { try { const v = localStorage.getItem('pista'); localStorage.setItem('pista', '1'); return v; } catch { return null; } };
 lz.addEventListener('pointerup', suelta); lz.addEventListener('pointercancel', suelta); lz.addEventListener('lostpointercapture', e => ptr.delete(e.pointerId));
+lz.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) lz.style.cursor = letrero(e.clientX, e.clientY) ? 'pointer' : ''; });
 function acercar(f) { if (maq.on) maq.d = max(.3, min(1.7, maq.d * f)); else zoom = max(.5, min(1.1, zoom * f)); sucio = 3; }
 lz.addEventListener('wheel', e => { e.preventDefault(); acercar(Math.exp(e.deltaY * .0009)); }, { passive: false });
 addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey || $('ayuda').open || document.body.classList.contains('inicio')) return; if (/^(Key[WASD]|Arrow\w+|Shift\w+)$/.test(e.code)) { if (e.code.startsWith('Arrow')) { if (document.activeElement !== lz && document.activeElement !== document.body) return; e.preventDefault(); } teclas.add(e.code); if (!e.code.startsWith('Shift')) parar(); } });
@@ -234,36 +261,42 @@ addEventListener('keyup', e => teclas.delete(e.code));
 // palanca: nace donde apoyas el pulgar y vuelve a cero apenas lo levantas
 const pal = $('palanca'), aro = pal.firstElementChild, bola = aro.firstElementChild; let centro = null;
 function quietaPalanca() { dedo = centro = null; jo.x = jo.y = 0; aro.style.transform = bola.style.transform = ''; pal.classList.remove('activa'); }
-pal.addEventListener('pointerdown', e => { quietaPalanca(); parar(); dedo = e.pointerId; agarra(pal, e); const r = pal.getBoundingClientRect(), R0 = aro.offsetWidth / 2; centro = [e.clientX, e.clientY, R0 * .72];   // el centro es el dedo: apoyarlo nunca te mueve
+pal.addEventListener('pointerdown', e => { quietaPalanca(); parar(); ocultaPista(); giro.v = 0; dedo = e.pointerId; agarra(pal, e); const r = pal.getBoundingClientRect(), R0 = aro.offsetWidth / 2; centro = [e.clientX, e.clientY, R0 * .72];   // el centro es el dedo: apoyarlo nunca te mueve
   aro.style.transform = `translate(${e.clientX - r.left - aro.offsetLeft - R0}px,${e.clientY - r.top - aro.offsetTop - R0}px)`; pal.classList.add('activa'); });
 pal.addEventListener('pointermove', e => { if (e.pointerId !== dedo) return; const x = (e.clientX - centro[0]) / centro[2], y = (e.clientY - centro[1]) / centro[2], l = hypot(x, y), k = l < .16 ? 0 : min(1, (l - .16) / .84) / l; jo.x = x * k; jo.y = y * k; const m = centro[2] / max(1, l); bola.style.transform = `translate(${x * m}px,${y * m}px)`; });
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pal.addEventListener(t, e => { if (e.pointerId === dedo) quietaPalanca(); });
 // si el telefono se queda con el gesto (notificacion, cambio de app), el aviso de "dedo levantado" se pierde: se cuentan los dedos que de verdad siguen en la pantalla
-const sueltaTodo = () => { quietaPalanca(); ptr.clear(); teclas.clear(); toque = doble = null; };
+const sueltaTodo = () => { quietaPalanca(); ptr.clear(); teclas.clear(); toque = null; giro.v = 0; };
 for (const t of ['touchstart', 'touchend', 'touchcancel']) addEventListener(t, e => { const q = [...e.touches].map(a => a.target); if (dedo !== null && !q.some(a => pal.contains(a))) quietaPalanca(); const n = q.filter(a => a === lz).length; for (const k of ptr.keys()) { if (ptr.size <= n) break; ptr.delete(k); } }, { capture: true, passive: true });
 for (const t of ['blur', 'pagehide']) addEventListener(t, sueltaTodo); document.addEventListener('visibilitychange', sueltaTodo);
 for (const el of [lz, pal]) { el.addEventListener('touchstart', e => e.preventDefault(), { passive: false }); el.addEventListener('contextmenu', e => e.preventDefault()); } // sin lupa, menu ni zoom del telefono
 
 // ---------- bucle ----------
-let ant = 0, lento = 0, nomb = null, andando = false; const vel = { x: 0, y: 0 };
+let ant = 0, lento = 0, nomb = null, andando = false, vuelta = 0; const vel = { x: 0, y: 0 };
+// si el marco de una puerta o una esquina estorba, busca el paso mas cercano hacia los lados
+function esquiva(h) { const pasa = b => [.3, .55].every(d => libre(yo.x + cos(h + b) * d, yo.y + sin(h + b) * d, yo.z, .2) && suelo(yo.x + cos(h + b) * d, yo.y + sin(h + b) * d, yo.z) !== null); if (pasa(0)) return 0; for (const b of [.2, .4, .6, .8, 1]) { const i = pasa(-b), d = pasa(b); if (i || d) return i && d ? 0 : i ? -b : b; } return 0; }
 function cuadro(t) {
   requestAnimationFrame(cuadro); const dt = min(.05, (t - ant) / 1000 || .016), real = t - ant; ant = t; let mov = false;
   if (maq.on) { if (document.body.classList.contains('inicio') && !quieto) { maq.a += dt * .05; sucio = 2; } }
   else {
-    let f = (teclas.has('KeyW') || teclas.has('ArrowUp')) - (teclas.has('KeyS') || teclas.has('ArrowDown')) - jo.y, s = teclas.has('KeyD') - teclas.has('KeyA') + jo.x; const g = teclas.has('ArrowRight') - teclas.has('ArrowLeft'); if (g) { yo.r += g * dt * 1.9; mov = true; }
-    const l = max(1, hypot(f, s)), v = teclas.has('ShiftLeft') || teclas.has('ShiftRight') ? 3.2 : 1.75; f *= v / l; s *= v / l; const vx = cos(yo.r) * f - sin(yo.r) * s, vy = sin(yo.r) * f + cos(yo.r) * s, a = 1 - Math.exp(-dt * 11); vel.x += (vx - vel.x) * a; vel.y += (vy - vel.y) * a;
+    let f = (teclas.has('KeyW') || teclas.has('ArrowUp')) - (teclas.has('KeyS') || teclas.has('ArrowDown')) , s = teclas.has('KeyD') - teclas.has('KeyA'); const g = teclas.has('ArrowRight') - teclas.has('ArrowLeft'); if (g) { yo.r += g * dt * 1.9; mov = true; }
+    // palanca: adelante y atras camina, a los lados gira; asi se maneja con un solo pulgar
+    { const q = Math.sign(jo.x) * (max(0, abs(jo.x) - .2) / .8) ** 1.5 * 1.75; vuelta += (q - vuelta) * (1 - Math.exp(-dt * 12)); if (abs(vuelta) > .004) { yo.r += vuelta * dt; mov = true; } f -= jo.y * (jo.y > 0 ? .6 : 1) * (1 - .35 * abs(jo.x)); if (dedo !== null && !ptr.size && abs(jo.y) > .3) yo.p += (-.1 - yo.p) * min(1, dt * 1.1); }
+    if (giro.v && !ptr.size) { yo.r += giro.v * dt; giro.v *= Math.exp(-dt * 5.5); if (abs(giro.v) < .03) giro.v = 0; mov = true; }
+    if (TACTIL && zoom !== 1 && !ptr.size && (viaje || jo.y)) { zoom += (1 - zoom) * min(1, dt * 3); if (abs(zoom - 1) < .004) zoom = 1; }
+    const l = max(1, hypot(f, s)), v = teclas.has('ShiftLeft') || teclas.has('ShiftRight') ? 3.2 : 1.75; f *= v / l; s *= v / l; let vx = cos(yo.r) * f - sin(yo.r) * s, vy = sin(yo.r) * f + cos(yo.r) * s; if (jo.y < -.3) { const b = esquiva(atan2(vy, vx)); if (b) { const w = hypot(vx, vy), h = atan2(vy, vx) + b; vx = cos(h) * w; vy = sin(h) * w; yo.r += Math.sign(b) * min(abs(b), 1.1) * dt * 1.6; } } const a = 1 - Math.exp(-dt * 11); vel.x += (vx - vel.x) * a; vel.y += (vy - vel.y) * a;
     if (hypot(vel.x, vel.y) > .01) { const p = { x: yo.x + vel.x * dt, y: yo.y + vel.y * dt, z: yo.z }; empuja(p, .19); const z = suelo(p.x, p.y, yo.z); if (z !== null && libre(p.x, p.y, yo.z, .12)) { yo.x = p.x; yo.y = p.y; yo.z = z; } mov = true; }
     if (viaje) { const q = viaje; q.v = min(q.vm, q.v + dt * 2.6, sqrt(2 * 2.2 * max(.004, q.t - q.s))); q.s = min(q.t, q.s + q.v * dt); let i = 1; while (i < q.L.length - 1 && q.L[i] < q.s) i++; const A = q.p[i - 1], B = q.p[i], u = q.L[i] > q.L[i - 1] ? (q.s - q.L[i - 1]) / (q.L[i] - q.L[i - 1]) : 1; yo.x = A.x + (B.x - A.x) * u; yo.y = A.y + (B.y - A.y) * u; const z = suelo(yo.x, yo.y, yo.z); if (z !== null) yo.z = z;
       if (!q.libre) { let j = i; while (j < q.L.length - 1 && q.L[j] < q.s + .9) j++; const D = q.p[j], resto = q.t - q.s; let r = resto > .7 ? atan2(D.y - yo.y, D.x - yo.x) : (q.rumbo ?? yo.r); const k = 1 - Math.exp(-dt * (resto > .7 ? 3.2 : 3)); yo.r += ang(r - yo.r) * k; const sube = resto > .7 ? max(-.35, min(.3, (D.z - yo.z) * .35)) : (q.rumbo == null ? -.04 : q.mira + .03); yo.p += (sube - .03 - yo.p) * min(1, dt * 2.5); if (q.t - q.s < .01 && (q.rumbo == null || abs(ang(q.rumbo - yo.r)) < .02)) { viaje = null; uni.marca.visible = false; q.fin?.(); } } else if (q.t - q.s < .01) { viaje = null; uni.marca.visible = false; q.fin?.(); }
       mov = true; }
     if (guia?.t) { if (!quieto) { yo.r += dt * .10 * (guia.n % 2 ? 1 : -1); mov = true; } if (t > guia.t) { guia.t = 0; pasoGuia(); } }
     const dz = yo.z - yo.ojo; if (abs(dz) > .0005) { yo.ojo += dz * (1 - Math.exp(-dt * 9)); mov = true; } }
-  { const a = !maq.on && nomb?.startsWith('Baño') ? 1.3 : 1; if (abs(a - ancho) > .002) { ancho += (a - ancho) * min(1, dt * 3); mov = true; } } if (!maq.on) { const e = expoDe(); if (abs(e - expo) > .004) { expo += (e - expo) * min(1, dt * 1.8); R.toneMappingExposure = expo; mov = true; } uF.value = FUERA * 1.45 / expo; } if (mov) sucio = 3; if (sucio <= 0) return; sucio--;
+  { const a = !maq.on && nomb?.startsWith('Baño') ? 1.3 : 1; if (abs(a - ancho) > .002) { ancho += (a - ancho) * min(1, dt * 3); mov = true; } } if (!maq.on) { const e = expoDe(); if (abs(e - expo) > .004) { expo += (e - expo) * min(1, dt * 1.8); R.toneMappingExposure = expo; mov = true; } uF.value = FUERA * 1.45 / expo; } if (mov || meta && t - meta.t > 6000) sucio = 3; if (sucio <= 0) return; sucio--;
   const as = W / HH; cam.aspect = as; { const n = maq.on ? 2 : .04; if (cam.near !== n) { cam.near = n; cam.far = maq.on ? 140 : 200; } }
   if (maq.on) { const y = maq.piso ? 3.1 : 0, ini = document.body.classList.contains('inicio'), sa = abs(sin(maq.a)), ca = abs(cos(maq.a)), tg = Math.tan(19 * PI / 180), D = maq.d * (ini ? as > 1 ? 1.55 : 1.4 : as > 1 ? 1.2 : 1.12) * (2.2 + 1.06 * max((5.2 * sa + 3.7 * ca) / (tg * as), (5.2 * ca + 3.7 * sa) * sin(maq.e) / tg)); cam.fov = 38; const cx = maq.piso ? 5.3 : 4.9, cz = maq.piso ? 3.5 : 3.0; cam.position.set(cx + cos(maq.a) * cos(maq.e) * D, y + sin(maq.e) * D, cz + sin(maq.a) * cos(maq.e) * D); cam.lookAt(cx, y, cz); if (ini) cam.setViewOffset(W, HH, 0, HH * .2, W, HH); else cam.clearViewOffset(); }
   else { cam.clearViewOffset(); cam.fov = min(100, 2 * Math.atan(Math.min(Math.tan(47 * PI / 180), max(Math.tan(33 * PI / 180), .5317 / as)) * zoom * ancho) * 180 / PI);   // bien abierto: en vertical se ven unos 52 grados a lo ancho
     cam.position.set(yo.x, yo.ojo + 1.58, yo.y); cam.lookAt(yo.x + cos(yo.r) * cos(yo.p), yo.ojo + 1.58 + sin(yo.p), yo.y + sin(yo.r) * cos(yo.p)); uni.cielo.position.copy(cam.position); uCam.value.copy(cam.position); for (const e of espejos) e.visible = abs(e.position.y - cam.position.y) < 1.2 && e.userData.p.some(q => ve(yo.x, yo.y, q[0], q[1], cam.position.y)); }
-  cam.updateProjectionMatrix(); R.render(esc, cam); mapa(); rotulo(); { const a = !!(viaje || guia); if (a !== andando) { andando = a; $('bAmbientes').textContent = a ? 'Detener' : 'Ambientes'; } }
+  cam.updateProjectionMatrix(); R.render(esc, cam); mapa(); rotulo(); letreros(t); { const a = !!(viaje || guia); if (a !== andando) { andando = a; $('bAmbientes').textContent = a ? 'Detener' : 'Ambientes'; } }
   if (mov && real > 42 && real < 400) { if (++lento > 25 && R.getPixelRatio() > 1) { R.setPixelRatio(max(1, R.getPixelRatio() - .35)); lento = 0; medir(); R.render(esc, cam); } } else if (lento > 0) lento -= .5; }
 function rotulo() { const n = maq.on ? (maq.piso ? 'Segundo piso' : 'Primer piso') : zona(); if (n === nomb) return; nomb = n; const v = V.find(a => a[0] === n), ar = v && plano.areas[v[5]]; $('nombre').textContent = n || 'Dúplex 1'; $('detalle').textContent = maq.on ? 'Toca un ambiente para entrar' : ar ? `${v[5] === n || n.startsWith('Baño') ? '' : v[5] + ', '}${ar.toLocaleString('es-PE')} m² aprox.` : 'Dúplex 1';
   for (const b of $('cuartos').children) { const on = !maq.on && b.textContent === n; b.ariaPressed = on; if (on) { const p = $('cuartos'); p.scrollTo({ left: b.offsetLeft - p.offsetLeft - p.clientWidth / 2 + b.clientWidth / 2, behavior: quieto ? 'auto' : 'smooth' }); } } }
@@ -279,14 +312,15 @@ try {
   await cargar(); choques();
   $('cuartos').append(...V.map((v, i) => { const b = document.createElement('button'); b.textContent = v[0]; b.id = 'c' + i; b.ariaPressed = false; b.onclick = () => { $('hoja').close(); parar(); if (maq.on) { sitio = i; const [, x, y, k, r, , m] = v, n = cerca(x, y, nivelDe(x, y, k)); Object.assign(yo, { x: n.i * PASO, y: n.j * PASO, z: n.z, ojo: n.z, r: r * PI / 180, p: m ?? -.07 }); caminar(); } else irA(i); }; return b; }));
   for (const k of [0, 1]) $('hLista').append(Object.assign(document.createElement('h3'), { textContent: k ? 'Segundo piso' : 'Primer piso' }), ...V.map((v, i) => { if (v[3] !== k) return ''; const b = document.createElement('button'); b.textContent = v[0]; b.ariaPressed = false; b.onclick = () => $('c' + i).onclick(); return b; }));
+  $('bAnt').onclick = () => { ocultaPista(); salta(-1); }; $('bSig').onclick = () => { ocultaPista(); salta(1); }; $('bAyuda2').onclick = () => $('bAyuda').onclick();
   $('bAmbientes').onclick = () => { if (viaje || guia) parar(); else hoja(); sucio = 3; }; $('hCerrar').onclick = () => $('hoja').close(); $('hGuia').onclick = () => { $('hoja').close(); guiar(); }; for (const d of [$('hoja'), $('ayuda')]) d.addEventListener('click', e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) d.close(); } });
   $('areas').append(...Object.entries(plano.areas).map(([n, a]) => { const l = document.createElement('li'); l.append(n, Object.assign(document.createElement('b'), { textContent: a.toLocaleString('es-PE') + ' m²' })); return l; }));
   modo(); addEventListener('resize', medir); new ResizeObserver(() => { mapaBase(); sucio = 3; }).observe($('mapa')); new MutationObserver(() => { modo(); }).observe(document.documentElement, { attributeFilter: ['data-theme'] }); medir();
   $('bCaminar').onclick = caminar; $('bMaqueta').onclick = () => maqueta(nivel()); $('bPiso1').onclick = () => maqueta(0); $('bPiso2').onclick = () => maqueta(1); $('bVacio').onclick = () => amoblar(false); $('bAmoblado').onclick = () => amoblar(true); $('bGuia').onclick = guiar; $('bAyuda').onclick = () => { $('ayuda').showModal(); $('ayuda').scrollTop = 0; }; $('bCerrar').onclick = () => $('ayuda').close();
-  $('bEntrar').onclick = caminar; $('bEntrarGuia').onclick = () => { caminar(); guiar(); };
+  $('bEntrar').onclick = () => { caminar(); daPista(); }; $('bEntrarGuia').onclick = () => { caminar(); guiar(); };
   bar.classList.add('listo'); $('bEntrar').disabled = $('bEntrarGuia').disabled = false;
   const vuelve = q => { Object.assign(yo, q); if (!libre(yo.x, yo.y, yo.z, .15)) { const n = cerca(yo.x, yo.y, yo.z); Object.assign(yo, { x: n.i * PASO, y: n.j * PASO, z: n.z, ojo: n.z }); } caminar(); };
-  const h = window.claude?.hot, e = h?.data; if (e?.yo) vuelve(e.yo); else if (recarga && antes.yo) { vuelve(antes.yo); if (antes.maq) maqueta(antes.piso); if (antes.am && !cayo) amoblar(true); }
+  const h = window.claude?.hot, e = h?.data; if (e?.yo) vuelve(e.yo); else if (recarga && antes.yo) { vuelve(antes.yo); if (antes.maq) maqueta(antes.piso); if (MUEBLES && antes.am && !cayo) amoblar(true); }
   foto = () => ({ maq: maq.on, piso: maq.piso, am: amoblado, yo: document.body.classList.contains('inicio') ? null : { x: yo.x, y: yo.y, z: yo.z, r: yo.r, p: yo.p, ojo: yo.z } });
   // si el telefono le quita la tarjeta grafica a la pagina, se vuelve a abrir en el mismo sitio
   lz.addEventListener('webglcontextlost', e => { e.preventDefault(); $('pausa').hidden = false; const otra = () => { cuida(false); location.reload(); }; $('bSeguir').onclick = otra; if (document.hidden) { addEventListener('visibilitychange', () => { if (!document.hidden) otra(); }); return; } if (fallas === 2 && performance.now() < 3e4) return; fallas = min(2, fallas + 1); otra(); });   // si ni asi alcanza, espera a que toquen Continuar

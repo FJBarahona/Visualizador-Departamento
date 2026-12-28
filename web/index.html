@@ -3,8 +3,15 @@
 <head>
 <meta charset="utf-8">
 <title>Recorrido dúplex 1</title>
-<meta name="claude:search" content="Recorrido virtual en 3D de un departamento dúplex de dos pisos. La persona camina por dentro en primera persona con teclado, mouse o joystick táctil, salta a cada ambiente, sigue un recorrido guiado o mira la maqueta desde arriba. Se ve realista, con luz de día, vacío como se entrega o con muebles de ejemplo. Otros nombres: tour virtual, visita 3D, render interactivo, casa de muñecas.">
+<meta name="claude:search" content="Recorrido virtual en 3D de un departamento dúplex de dos pisos. La persona camina por dentro en primera persona con teclado, mouse o joystick táctil, salta a cada ambiente, sigue un recorrido guiado o mira la maqueta desde arriba. Se ve realista, con luz de día, vacío como se entrega. Otros nombres: tour virtual, visita 3D, render interactivo, casa de muñecas.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#22282b">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Recorre el dúplex por dentro">
+<meta property="og:description" content="Recorrido virtual en 3D: dos pisos, tres dormitorios, tres baños, patio y lavandería.">
+<meta property="og:image" content="compartir.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5f74'/%3E%3Cpath d='M7 15.5 16 8l9 7.5V25h-6v-6h-6v6H7z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="estilo.css">
@@ -18,18 +25,23 @@
 
 <nav id="modos" aria-label="Tipo de vista">
   <div class="grupo" role="group"><button id="bCaminar" aria-pressed="true">Caminar</button><button id="bMaqueta" aria-pressed="false">Maqueta</button></div>
-  <div class="grupo" id="mueb" role="group" aria-label="Muebles"><button id="bVacio" aria-pressed="true">Vacío</button><button id="bAmoblado" aria-pressed="false">Amoblado</button></div>
+  <div class="grupo" id="mueb" role="group" aria-label="Muebles" data-muebles hidden><button id="bVacio" aria-pressed="true">Vacío</button><button id="bAmoblado" aria-pressed="false">Amoblado</button></div>
   <div class="grupo" id="pisos" role="group"><button id="bPiso1" aria-pressed="true">Piso 1</button><button id="bPiso2" aria-pressed="false">Piso 2</button></div>
+  <div class="grupo" id="otro"><button id="bAyuda2" aria-label="Ayuda y datos">?</button></div>
 </nav>
 </div>
 
+<div id="letreros" aria-hidden="true"></div>
+<p id="pista" role="status" hidden><b>Toca el nombre de un cuarto</b> para ir hasta ahí. <b>Desliza el dedo</b> para mirar.</p>
 <div id="mapa"><canvas id="mini" width="10" height="10" aria-label="Plano del piso. Toca un punto para caminar hasta ahí."></canvas></div>
 <div id="palanca" aria-hidden="true"><b><i></i></b></div>
 
 <footer id="barra">
   <button id="bGuia">Recorrido guiado</button>
   <div id="cuartos" class="scroll" aria-label="Ambientes"></div>
+  <button id="bAnt" aria-label="Ambiente anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <button id="bAmbientes">Ambientes</button>
+  <button id="bSig" aria-label="Ambiente siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   <button id="bAyuda" aria-label="Ayuda y datos">?</button>
 </footer>
 
@@ -38,7 +50,7 @@
   <p>Dos pisos, tres dormitorios, tres baños, patio y lavandería.</p>
   <div id="carga"><i></i><span>Cargando</span></div>
   <div class="acciones"><button id="bEntrar" disabled>Entrar</button><button id="bEntrarGuia" disabled>Recorrido guiado</button></div>
-  <small>Hecho a partir de fotos del lugar, vacío como se entrega. Los muebles son un ejemplo y no están incluidos.</small>
+  <small>Hecho a partir de fotos del lugar, vacío como se entrega.<span data-muebles hidden> Los muebles son un ejemplo y no están incluidos.</span></small>
 </section>
 
 <dialog id="hoja" aria-labelledby="hTit">
@@ -53,14 +65,14 @@
 <dialog id="ayuda" autofocus>
   <h2>Cómo moverte</h2>
   <dl>
-    <dt>Computadora</dt><dd>Arrastra para mirar. Camina con W A S D o las flechas, y corre con Shift. También puedes hacer clic en el piso para ir hasta ahí.</dd>
-    <dt>Celular</dt><dd>Camina con el círculo de la izquierda y arrastra el resto de la pantalla para mirar. También puedes tocar dos veces un punto del piso para ir hasta ahí.</dd>
+    <dt>Computadora</dt><dd>Arrastra para mirar. Camina con W A S D o las flechas, y corre con Shift. También puedes hacer clic en el piso o en el nombre de un cuarto para ir hasta ahí.</dd>
+    <dt>Celular</dt><dd>Toca el nombre de un cuarto para ir hasta ahí, o usa las flechas de abajo para pasar al siguiente. Desliza el dedo para mirar. Con el círculo caminas: hacia arriba avanzas y hacia los lados giras.</dd>
     <dt>Atajos</dt><dd>Los nombres de los ambientes y el plano pequeño te llevan caminando a cada lugar. En Maqueta ves todo el piso desde arriba.</dd>
-    <dt>Muebles</dt><dd>Vacío muestra el departamento como se entrega. Amoblado agrega muebles de ejemplo para imaginar los tamaños.</dd>
+    <dt data-muebles hidden>Muebles</dt><dd data-muebles hidden>Vacío muestra el departamento como se entrega. Amoblado agrega muebles de ejemplo para imaginar los tamaños.</dd>
   </dl>
   <h2>Ambientes</h2>
   <ul id="areas"></ul>
-  <p>Áreas y medidas aproximadas. El departamento se entrega vacío: los muebles de la vista Amoblado son solo un ejemplo. La luz y la vista a la calle son referenciales.</p>
+  <p>Áreas y medidas aproximadas. El departamento se entrega vacío<span data-muebles hidden>: los muebles de la vista Amoblado son solo un ejemplo</span>. La luz y la vista a la calle son referenciales.</p>
   <button id="bCerrar">Cerrar</button>
 </dialog>
 <script type="module" src="app.js"></script>
