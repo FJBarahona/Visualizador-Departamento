@@ -55,9 +55,10 @@ const LUZ = {};                                  // exposicion de cada ambiente,
 async function cargar() {
   R = new T.WebGLRenderer({ canvas: lz, antialias: fallas < 2, powerPreference: 'high-performance' });
   R.toneMapping = T.AgXToneMapping; R.toneMappingExposure = 1.0; R.setPixelRatio(min(devicePixelRatio, NITIDEZ));
-  plano = await (await fetch('plano.json')).json();
+  plano = await (await fetch('plano.json', { cache: 'no-cache' })).json();
   const F = {}, chico = TACTIL && plano.ligeros || {}, baja = async (pesos, avisa) => { const nom = Object.keys(pesos), tot = nom.reduce((a, n) => a + (chico[n] || pesos[n]), 0); let got = 0; const cb = n => { got += n; avisa(min(.99, got / tot), got, tot); };
-    await Promise.all(nom.map(async n => { const b = await pide(chico[n] ? 'movil/' + n : n, cb); F[n] = n.endsWith('.json') ? binario(JSON.parse(await b.text()).datos) : b; })); };
+    await Promise.all(nom.map(async n => { const q = chico[n] ? 'movil/' + n : n, b = await pide(plano.v?.[q] ? `${q}?v=${plano.v[q]}` : q, cb);   // cada archivo lleva su version, para no mezclar lo nuevo con lo que el navegador tenga guardado
+      F[n] = n.endsWith('.json') ? binario(JSON.parse(await b.text()).datos) : b; })); };
   // las imagenes se abren de una en una: a la tarjeta grafica y afuera, para no juntar todas en memoria
   const cola = [], pon = (n, ...ts) => { cola.push([n, ts]); return ts[0]; };
   const sube = async () => { while (cola.length) { const [n, ts] = cola.shift(), i = await img(F[n]), g = max(i.width, i.height), lz2 = g > TOPE && document.createElement('canvas');

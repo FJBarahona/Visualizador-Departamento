@@ -25,12 +25,15 @@ if NOMBRE == 'zip':
     with zipfile.ZipFile(sys.argv[2], 'w', zipfile.ZIP_DEFLATED) as z: [z.write(f'{W}/{n}', n) for n in archivos()]
     sys.exit()
 EQ = api('GET', '/v2/user')['user'].get('defaultTeamId'); EQ = f'teamId={EQ}' if EQ else ''   # las llaves nuevas valen solo dentro del espacio de la cuenta
-F = []
-for n in archivos():
+F = []; L = archivos(); ver = {n: hashlib.sha1(open(f'{W}/{n}', 'rb').read()).hexdigest()[:10] for n in L}     # la direccion de cada archivo lleva su huella: si cambia el archivo, el navegador lo baja de nuevo
+for n in L:
     b = open(f'{W}/{n}', 'rb').read()
+    if n == 'plano.json': b = json.dumps({**json.loads(b), 'v': {q: h for q, h in ver.items() if q.startswith(('luz/', 'tex/', 'movil/', 'modelo'))}}, separators=(',', ':')).encode()
+    if n == 'index.html':
+        for q in ('app.js', 'estilo.css'): assert b.count(f'"{q}"'.encode()) == 1; b = b.replace(f'"{q}"'.encode(), f'"{q}?v={ver[q]}"'.encode())
     if n == 'index.html' and URL: b = b.replace(b'content="compartir.jpg"', f'content="{URL}/compartir.jpg"'.encode())   # WhatsApp y Facebook piden la direccion completa
     s = hashlib.sha1(b).hexdigest(); api('POST', '/v2/files', b, **{'Content-Type': 'application/octet-stream', 'x-vercel-digest': s}); F.append(dict(file=n, sha=s, size=len(b)))
-v = json.dumps({'headers': [{'source': '/(luz|tex|movil)/(.*)', 'headers': [{'key': 'Cache-Control', 'value': 'public, max-age=86400, stale-while-revalidate=604800'}]}]}).encode()
+v = json.dumps({'headers': [{'source': '/(luz|tex|movil)/(.*)', 'headers': [{'key': 'Cache-Control', 'value': 'public, max-age=2592000'}]}]}).encode()
 s = hashlib.sha1(v).hexdigest(); api('POST', '/v2/files', v, **{'Content-Type': 'application/octet-stream', 'x-vercel-digest': s}); F.append(dict(file='vercel.json', sha=s, size=len(v)))
 d = api('POST', '/v13/deployments?skipAutoDetectionConfirmation=1', dict(name=NOMBRE, files=F, target='production', projectSettings=dict(framework=None, buildCommand=None, outputDirectory=None, installCommand=None)))
 while d.get('readyState') not in ('READY', 'ERROR', 'CANCELED'): time.sleep(3); d = api('GET', '/v13/deployments/'+d['id'])
