@@ -92,7 +92,7 @@ for g in sys.argv[1:]:
         continue
     a = np.load(f'{B}/{g}.npy'); k = visible(a, g.startswith('shell')); a = a[..., :3]*k[..., None]; n = caja(k, 3); a = np.where(k[..., None] | (n < 1)[..., None], a, np.dstack([caja(a[..., c], 3)/np.maximum(n, 1) for c in range(3)])).astype(np.float32); a, _ = fill(a, k | (n > 0), 5); b = denoise(a); assert abs(b.mean()-a.mean()) < .1*a.mean()+.01, (b.mean(), a.mean())
     if g == 'calle': b, _ = fill(b*k[..., None], k, 12); cod(b, f'{OUT}/calle.webp', 84, 8.0); print(g, 'ok', b[k].mean(0).round(3), os.path.getsize(f'{OUT}/calle.webp')//1024, 'KB'); continue
-    b = alisa(b, k, 8, .15) if g.startswith('shell') else alisa(b, k, 4, .08)
+    b = alisa(alisa(b, k, 8, .15), k, 6, .28) if g.startswith('shell') else alisa(b, k, 4, .08)   # la segunda pasada borra las motas que inventa el filtro de ruido
     if g.startswith('shell'): b = bordes(b, k)
     else: w = np.clip((.30-b.mean(2))/.18, 0, 1)[..., None]; b = b*(1-w)+alisa(b, k, 8, .6)*w   # en lo oscuro (repisas negras) el ruido se nota mucho mas
     b = delgadas(b, k)
