@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#22282b">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Recorre el dúplex por dentro">
-<meta property="og:description" content="Recorrido virtual en 3D: dos pisos, tres dormitorios, tres baños, patio y lavandería.">
+<meta property="og:description" content="Av. Túpac Amaru 555, Urb. Alto Rinconada. Dos pisos, tres dormitorios, tres baños, patio y lavandería. Míralo en 3D.">
 <meta property="og:image" content="compartir.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5f74'/%3E%3Cpath d='M7 15.5 16 8l9 7.5V25h-6v-6h-6v6H7z' fill='%23fff'/%3E%3C/svg%3E">
@@ -48,6 +48,7 @@
 <section id="portada">
   <h1>Recorre el dúplex por dentro</h1>
   <p>Dos pisos, tres dormitorios, tres baños, patio y lavandería.</p>
+  <a class="sitio" href="https://www.google.com/maps/search/?api=1&amp;query=-15.4996332%2C-70.1359892" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.5s-7-6.6-7-11.7a7 7 0 0 1 14 0c0 5.1-7 11.7-7 11.7z"/><circle cx="12" cy="9.8" r="2.5"/></svg><span>Av. Túpac Amaru 555, <i>Urb. Alto Rinconada</i> <b>Ver en el mapa</b></span></a>
   <div id="carga"><i></i><span>Cargando</span></div>
   <div class="acciones"><button id="bEntrar" disabled>Entrar</button><button id="bEntrarGuia" disabled>Recorrido guiado</button></div>
   <small>Hecho a partir de fotos del lugar, vacío como se entrega.<span data-muebles hidden> Los muebles son un ejemplo y no están incluidos.</span></small>
@@ -62,14 +63,16 @@
 
 <div id="pausa" role="status" hidden><p>Retomando el recorrido</p><button id="bSeguir">Continuar</button></div>
 
-<dialog id="ayuda" autofocus>
-  <h2>Cómo moverte</h2>
+<dialog id="ayuda" aria-labelledby="aTit">
+  <h2 id="aTit" tabindex="-1" autofocus>Cómo moverte</h2>
   <dl>
     <dt>Computadora</dt><dd>Arrastra para mirar. Camina con W A S D o las flechas, y corre con Shift. También puedes hacer clic en el piso o en el nombre de un cuarto para ir hasta ahí.</dd>
     <dt>Celular</dt><dd>Toca el nombre de un cuarto para ir hasta ahí, o usa las flechas de abajo para pasar al siguiente. Desliza el dedo para mirar. Con el círculo caminas: hacia arriba avanzas y hacia los lados giras.</dd>
     <dt>Atajos</dt><dd>Los nombres de los ambientes y el plano pequeño te llevan caminando a cada lugar. En Maqueta ves todo el piso desde arriba.</dd>
     <dt data-muebles hidden>Muebles</dt><dd data-muebles hidden>Vacío muestra el departamento como se entrega. Amoblado agrega muebles de ejemplo para imaginar los tamaños.</dd>
   </dl>
+  <h2>Ubicación</h2>
+  <a class="sitio" href="https://www.google.com/maps/search/?api=1&amp;query=-15.4996332%2C-70.1359892" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.5s-7-6.6-7-11.7a7 7 0 0 1 14 0c0 5.1-7 11.7-7 11.7z"/><circle cx="12" cy="9.8" r="2.5"/></svg><span>Av. Túpac Amaru 555, <i>Urb. Alto Rinconada</i> <b>Ver en el mapa</b></span></a>
   <h2>Ambientes</h2>
   <ul id="areas"></ul>
   <p>Áreas y medidas aproximadas. El departamento se entrega vacío<span data-muebles hidden>: los muebles de la vista Amoblado son solo un ejemplo</span>. La luz y la vista a la calle son referenciales.</p>
