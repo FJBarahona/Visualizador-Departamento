@@ -16,6 +16,7 @@ build/bake/
 web/modelo.json
 web/modelo_m.json
 web/plano.json
+web/foto.json
 web/luz/
 web/tex/
 web/movil/

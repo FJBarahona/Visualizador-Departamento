@@ -16,7 +16,7 @@ def api(metodo, ruta, cuerpo=None, **cab):
         time.sleep(3*(i+1))
 def archivos():
     """todo lo que usa la pagina: lo que nombra plano.json mas lo fijo"""
-    p = json.load(open(f'{W}/plano.json')); L = {'index.html', 'app.js', 'estilo.css', 'plano.json', 'compartir.jpg', 'modelo.json', 'modelo_m.json', *p['pesos'], *p['pesosM'], *('movil/'+n for n in p['ligeros'])}
+    p = json.load(open(f'{W}/plano.json')); L = {'index.html', 'app.js', 'estilo.css', 'plano.json', 'compartir.jpg', 'modelo.json', 'modelo_m.json', *p['pesos'], *p['pesosM'], *p.get('pesosF', {}), *('movil/'+n for n in p['ligeros'])}
     if 'const MUEBLES = false' in open(f'{W}/app.js').read(): L -= {'modelo_m.json', *p['pesosM'], *('movil/'+n for n in p['pesosM'])}   # muebles ocultos: no se suben
     falta = [n for n in L if not n.startswith('movil/') and not os.path.exists(f'{W}/{n}')]
     if falta: sys.exit(f'faltan archivos: {falta}')
@@ -28,7 +28,7 @@ EQ = api('GET', '/v2/user')['user'].get('defaultTeamId'); EQ = f'teamId={EQ}' if
 F = []; L = archivos(); ver = {n: hashlib.sha1(open(f'{W}/{n}', 'rb').read()).hexdigest()[:10] for n in L}     # la direccion de cada archivo lleva su huella: si cambia el archivo, el navegador lo baja de nuevo
 for n in L:
     b = open(f'{W}/{n}', 'rb').read()
-    if n == 'plano.json': b = json.dumps({**json.loads(b), 'v': {q: h for q, h in ver.items() if q.startswith(('luz/', 'tex/', 'movil/', 'modelo'))}}, separators=(',', ':')).encode()
+    if n == 'plano.json': b = json.dumps({**json.loads(b), 'v': {q: h for q, h in ver.items() if q.startswith(('luz/', 'tex/', 'movil/', 'modelo', 'foto'))}}, separators=(',', ':')).encode()
     if n == 'index.html':
         for q in ('app.js', 'estilo.css'): assert b.count(f'"{q}"'.encode()) == 1; b = b.replace(f'"{q}"'.encode(), f'"{q}?v={ver[q]}"'.encode())
     if n == 'index.html' and URL: b = b.replace(b'content="compartir.jpg"', f'content="{URL}/compartir.jpg"'.encode())   # WhatsApp y Facebook piden la direccion completa

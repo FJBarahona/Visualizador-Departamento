@@ -1,4 +1,4 @@
-# Piezas para armar lo de afuera: materiales, mallas de miles de piezas, casas, arboles, autos, rejas y tubos (animales, juegos).
+# Piezas para armar lo de afuera: materiales, mallas de miles de piezas, casas, arboles, rejas y tubos (animales, juegos).
 from casco import *
 C_CALLE, C_OESTE = (6.0, 5.8, 4.0), (-.75, 3.1, 4.4)   # desde donde se hornean las vistas (x, y, z del plano)
 R_ = random.Random(23); RN = np.random.default_rng(23); GRAD = math.pi/180
@@ -116,7 +116,7 @@ def techo2(M, x, y, w, d, z, a, h, c, vuelo=.4, muro=None):
     if muro is not None:
         for v in (-d/2, d/2): M.poli([L(-w/2, v, z), L(w/2, v, z), L(0, v, z+h)], muro)
 
-# ---------- vegetacion y autos ----------
+# ---------- vegetacion ----------
 BULTO = Masa()   # volumen liso de cada copa: no se ve, solo le da su distancia al arbol para que se mueva entero al caminar
 def bola(x, y, F, n=9):
     """solido de revolucion: F = [(altura, radio), ...]"""
@@ -138,22 +138,6 @@ def arbol(x, y, z, h, q, tipo='euca', dens=1.0, troncos=None):
         hojas(P, hc or (.13 if tipo == 'euca' else .10), {'euca': ('#4c5a43', '#59674c', '#3f4c38', '#667255'), 'verde': ('#475c36', '#566b3d', '#3a4d2c'), 'retama': ('#58623f', '#696e47', '#7d7c50', '#485234')}[tipo], 1.5 if tipo == 'euca' else 1, var=.24)
     if troncos is not None and h > 5:
         c = '#a89a88' if tipo == 'euca' else '#5b4a3c'; troncos.caja(x, y, z-.5, .14+h*.018, .14+h*.018, h*.75, R_.random(), c)
-PERF = {'auto': ([(-2.08, .34), (-2.12, .80), (-1.96, 1.00), (-1.58, 1.40), (-1.1, 1.48), (.25, 1.46), (.92, 1.02), (1.75, .90), (2.04, .72), (2.08, .34)], .86, .68, 1.0, [(-1.72, 1.05), (-1.42, 1.36), (-1.05, 1.41), (.22, 1.39), (.74, 1.04)], (4, 5, 6), (2, 3), (-1.28, 1.3), .32),
- 'suv': ([(-2.1, .40), (-2.14, .95), (-2.06, 1.12), (-1.86, 1.68), (-1.5, 1.76), (.35, 1.73), (1.02, 1.18), (1.86, 1.06), (2.12, .85), (2.14, .40)], .90, .74, 1.15, [(-1.86, 1.20), (-1.66, 1.62), (.30, 1.62), (.82, 1.20)], (4, 5, 6), (2, 3), (-1.32, 1.36), .36),
- 'van': ([(-2.66, .36), (-2.70, .95), (-2.62, 2.12), (-2.42, 2.30), (1.35, 2.30), (1.72, 2.16), (2.36, 1.30), (2.74, 1.06), (2.80, .36)], .98, .86, 1.3, [(-2.42, 1.34), (-2.42, 1.98), (1.42, 1.98), (1.95, 1.34)], (4, 5, 6), (1, 2), (-1.75, 1.85), .35)}
-def auto(M, V, x, y, z, a, c, tipo='auto'):
-    """auto con su perfil: techo mas angosto que la carroceria, parabrisas inclinados, lunas y llantas"""
-    P, h0, h1, zc, lu, fr, tr, ej, rl = PERF[tipo]; cs, sn = math.cos(a), math.sin(a); L = lambda u, v, w: (x+cs*u-sn*v, y+sn*u+cs*v, z+w); c = hx(c); top = max(p[1] for p in P); hw = lambda w: h0 if w <= zc else h0+(h1-h0)*(w-zc)/(top-zc); n = len(P)
-    for i in range(n): (u0, w0), (u1, w1) = P[i], P[(i+1) % n]; M.poli([L(u0, -hw(w0), w0), L(u1, -hw(w1), w1), L(u1, hw(w1), w1), L(u0, hw(w0), w0)], c*(1 if w0 > .5 else .5))
-    for s in (-1, 1):
-        bajo = [p for p in P if p[1] <= zc]; alto = [p for p in P if p[1] > zc]; k0, k1 = max(bajo, key=lambda p: (p[0] < 0, p[1])), max(bajo, key=lambda p: (p[0] > 0, p[1])); M.poli([L(u, s*h0, w) for u, w in bajo], c*.96); M.poli([L(u, s*hw(w), w) for u, w in [k0]+alto+[k1]], c*.96)
-        V.poli([L(u, s*(hw(w)+.012), w) for u, w in lu], '#1d2328'); us = [p[0] for p in lu]
-        for t in ((.42,) if tipo == 'auto' else (.36, .68)): u = min(us)+(max(us)-min(us))*t; za, zb = min(p[1] for p in lu), max(p[1] for p in lu); M.poli([L(u-.04, s*(hw(za)+.02), za), L(u+.04, s*(hw(za)+.02), za), L(u+.04, s*(hw(zb)+.02), zb), L(u-.04, s*(hw(zb)+.02), zb)], c*.9)
-        for u in ej: tubo(M, [L(u, s*(h0-.16), rl), L(u, s*(h0+.015), rl)], [rl, rl], '#17181a', 14, var=0); tubo(M, [L(u, s*(h0-.1), rl), L(u, s*(h0+.025), rl)], [rl*.55]*2, '#8b8e90', 10, var=0)
-        M.poli([L(P[-1][0]-.02+.03, s*(h0-.34), .66), L(P[-1][0]+.01, s*(h0-.08), .66), L(P[-1][0]-.02, s*(h0-.08), .80), L(P[-1][0]-.02, s*(h0-.34), .80)], '#dfe3e2'); M.poli([L(P[0][0]-.05, s*(h0-.30), .72), L(P[0][0]-.05, s*(h0-.06), .72), L(P[0][0]-.05, s*(h0-.06), .92), L(P[0][0]-.05, s*(h0-.30), .92)], '#9a2a24')
-    for q, e in ((fr, 1), (tr, -1)):
-        A, B_ = np.array(P[q[-2]]), np.array(P[q[-1]]); d = B_-A; A, B_ = A+d*.10, B_-d*.08; o = .015*e; V.poli([L(A[0]+o, -hw(A[1])*.90, A[1]+.012), L(B_[0]+o, -hw(B_[1])*.92, B_[1]+.012), L(B_[0]+o, hw(B_[1])*.92, B_[1]+.012), L(A[0]+o, hw(A[1])*.90, A[1]+.012)], '#1d2328')
-
 def tubo(M, P, R, c, n=12, tapa=True, var=.10, franja=None):
     """tubo por una linea de puntos (x, y, z) con radio propio en cada uno: R = r o (r horizontal, r vertical)"""
     P = np.asarray(P, float); m = len(P); T = np.gradient(P, axis=0); T /= np.maximum(np.linalg.norm(T, axis=1), 1e-9)[:, None]; V = []; c = hx(c) if isinstance(c, str) else np.asarray(c)

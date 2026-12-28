@@ -15,9 +15,20 @@
 - `piso1.py`: todo lo fijo del primer piso (plataforma, escalera, cocina, patio, baño, ventanas, cortinas, puerta).
 - `piso2.py`: todo lo fijo del segundo piso (pasadizo, baños, dormitorios, closets, ventanas, rejas, cortinas, puertas).
 - `muebles.py`: los muebles de ejemplo (grupos `mueb0`, `mueb1`).
-- `barrio.py`: lo que se ve por las ventanas, armado a mano y medido sobre 12 fotos de diciembre de 2026: la calle con su reja, el terreno, la ciudad, los cerros, el costado oeste y el cielo con nubes. `parque.py`: el parque de los dinosaurios, la avenida y el pabellón. `piezas.py`: las piezas sueltas (casas, árboles, autos, reja, tubos, cables).
+- `barrio.py`: lo que se ve por las ventanas, armado a mano y medido sobre 12 fotos de diciembre de 2026: la calle con su reja, el terreno, la ciudad, los cerros, el costado oeste y el cielo con nubes. `parque.py`: el parque de los dinosaurios, la avenida y el pabellón. `piezas.py`: las piezas sueltas (casas, árboles, reja, tubos, cables). No lleva vehículos, a pedido.
   La vereda, la pista, las rejas del parque, los postes, los cables, los juegos y los dinosaurios cercanos son 3D de verdad (grupo `calle`). Lo lejano (`barrio`, `fino`) se hornea en dos panoramas (`vista`, `oeste`) con su distancia (`vista_d`, `oeste_d`), para que se mueva bien al caminar; las piezas delgadas (`fino`: rejas lejanas, barandas, hojas) no cuentan para la distancia; en su lugar cada copa tiene un volumen liso invisible (`bulto`), así el árbol se mueve entero.
+- `fotos/`: la segunda vista de afuera, hecha con las fotos (abajo se explica).
 - `materiales.json`: colores y acabados, compartidos por Blender y la página.
+
+## Las dos vistas de afuera
+
+El botón «Vista de afuera» cambia entre **Modelo** (la calle en 3D, la de siempre y la que abre primero) y **Fotos** (la misma vista armada con fotos reales). El enlace terminado en `#fotos` abre directo la segunda.
+
+La de fotos une 12 fotos en dos panoramas, uno de la calle (`foto_f`) y otro del costado (`foto_o`), puestos sobre una malla con la distancia real de cada cosa, para que se muevan bien al caminar. Lo que está parado delante (rejas, baranda, poste, faroles, juegos, dinosaurios) va recortado aparte en `foto_c`; los tres cables son 3D. Se borraron los carros, las personas, las placas y un anuncio con teléfono, y se rellenó lo que quedaba detrás. Las fotos y lo que sale de ellas no están en este repositorio.
+
+Orden, desde `build/fotos/`, con la variable `TRABAJO` apuntando a la carpeta de trabajo (fotos derechas, poses de cámara y modelos LaMa y SAM): `junta2.py`, `poste.py`, `poste2.py`, `capa1.py`, `capa1b.py`, `capa2m.py`, `capa3m.py`, `capa3.py`, `capa4.py`, `capa5.py`, `capa6.py`, `borde.py`, `capa7.py`, `capa8.py`, `capa9.py`, `borde.py cielo` y `arma.py`. Al final, `python ../pesos.py`. Ojo: `exportar.py` vuelve a escribir `plano.json`, así que después hay que repetir `arma.py` y `pesos.py`.
+
+En celular solo se queda en memoria la vista que se está usando; la de fotos se baja recién al tocar el botón (unos 3 MB).
 
 La vista amoblada está lista pero oculta: para mostrarla, poner `MUEBLES = true` al inicio de `web/app.js`.
 

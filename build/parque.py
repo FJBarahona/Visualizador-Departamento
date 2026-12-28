@@ -218,19 +218,13 @@ def parque(M, V, D, P3, altura, arco):     # D = piezas delgadas; P3 = animales,
     for i in range(4): s = 53.4+3.13*i; pano(D, AV(s, 30.55), AV(s+3.13, 30.55), zg+.3, .1, 1.8, -1.4, .2)
     cerca_lote(P3, altura, 3, 5)
     pabellon(M, V, altura)
-    # plaza: jardin con cerco verde y jardineras de piedra, autos
+    # plaza: jardin con cerco verde y jardineras de piedra
     pie = '#8f8374'
     for L in ([(26.3, 49.5), (27.5, 58), (22.5, 80)], [(26.3, 49.5), (14.5, 53.5), (10.5, 62), (9.8, 80), (13, 91)], [(3, 63), (-1.6, 66), (2.2, 84), (9, 90), (6.5, 78), (8, 64), (3, 63)]): cinta3(M, fin(L, 1.5), .45, .45, pie)
     for a, b in (((25.6, 50.6), (15.4, 54.2)), ((25.2, 52.4), (17, 55.4)), ((26.3, 52), (27, 57))):
         n = int(math.dist(a, b)*170); t = RN.random(n)[:, None]; P = np.array(a)*(1-t)+np.array(b)*t+RN.uniform(-.45, .45, (n, 2)); hojas(np.column_stack([P, [altura(*p) for p in P]+RN.uniform(.1, .85, n)]), .12, ('#3f5630', '#4f6a3a', '#364a2a'), var=.2)
     for x, y, h in ((23.6, 50.2, 2.0), (12.6, 54.4, 1.0)): z = altura(x, y); M.caja(x, y, z, 1.8, 1.8, .9, .39, pie); arbol(x, y, z+.5, h, .9, 'verde', 1.2)
     M.caja(14, 82, altura(14, 82), 9, 2.2, 1.6, .25, pie); M.caja(6, 70, altura(6, 70)+.2, 1.6, 9, .5, .1, '#b0a392')
-    for x, y, a, c, t in ((16.4, 46.9, -.42, '#e3e4e3', 'van'), (8.3, 45.6, 1.2, '#c9ccce', 0), (-4.2, 55.2, -.40, '#e0e1e1', 0), (-9.6, 56.6, 0, '#e6e2da', 'carro'), (-18, 63.2, -.4, '#2c4480', 'moto'), (-45.4, 50.4, -.40, '#dfe0de', 'camion'), (-34.6, 47.6, -.40, '#6d7278', 1), (-71, 79, -.7, '#8f2a2c', 0), (-75.5, 77, -.7, '#1f2023', 1), (-79, 80, -.7, '#1f2023', 1), (-83, 88, -.7, '#e6e6e4', 0)):
-        z = altura(x, y)+.03
-        if t in (0, 1, 'van'): auto(M, V, x, y, z, a, c, {0: 'auto', 1: 'suv'}.get(t, t))
-        elif t == 'carro': M.caja(x, y, z+.6, 3.4, 1.8, 1.9, a, c); M.caja(x, y-.95, z+1.5, 2.6, .06, .8, a, '#7a4a30'); M.caja(x, y, z+2.5, 3.6, 2.0, .14, a, '#d9d4c8'); [M.caja(x+u, y-.7, z, .6, .2, .6, a, '#17181a') for u in (-.6, .5)]
-        elif t == 'moto': M.caja(x, y, z+.55, 2.4, 1.4, .5, a, c); M.caja(x-1.5*math.cos(a), y-1.5*math.sin(a), z+.4, 1.0, 1.3, 1.5, a, c); [M.caja(x+u*math.cos(a), y+u*math.sin(a)-.6, z, .55, .16, .55, a, '#17181a') for u in (-1.5, .8)]
-        else: M.caja(x-1.9*math.cos(a), y-1.9*math.sin(a), z+.6, 1.7, 2.0, 1.9, a, c); M.caja(x+1.0*math.cos(a), y+1.0*math.sin(a), z+.8, 4.0, 2.1, .25, a, '#c9cac8'); [M.caja(x+1.0*math.cos(a)-math.sin(a)*v, y+1.0*math.sin(a)+math.cos(a)*v, z+1.1+.42*k, 4.0, .06, .12, a, '#e2e3e2') for v in (-1, 1) for k in range(4)]; [M.caja(x+math.cos(a)*u-math.sin(a)*v, y+math.sin(a)*u+math.cos(a)*v, z, .8, .26, .8, a, '#17181a') for u in (-1.9, 1.9) for v in (-.9, .9)]
 
 def pabellon(M, V, altura):
     """salon de techo piramidal blanco con franja oscura arriba, y detras las bovedas blancas de arcos azules, la torre y los cobertizos"""
