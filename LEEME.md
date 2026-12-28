@@ -1,6 +1,6 @@
 # Recorrido 3D, dúplex 1 (frente izquierda)
 
-`web/` es la página publicada. `build/` la genera, con Blender como módulo de Python (`pip install bpy==5.3.1 numpy pillow`, Python 3.13).
+`web/` es la página publicada (https://recorrido-duplex.vercel.app). `build/` la genera, con Blender como módulo de Python (`pip install bpy==5.3.1 numpy pillow`, Python 3.13).
 
 | Paso | Comando (desde `build/`) |
 |---|---|

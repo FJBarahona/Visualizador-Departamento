@@ -34,4 +34,4 @@ v = json.dumps({'headers': [{'source': '/(luz|tex|movil)/(.*)', 'headers': [{'ke
 s = hashlib.sha1(v).hexdigest(); api('POST', '/v2/files', v, **{'Content-Type': 'application/octet-stream', 'x-vercel-digest': s}); F.append(dict(file='vercel.json', sha=s, size=len(v)))
 d = api('POST', '/v13/deployments?skipAutoDetectionConfirmation=1', dict(name=NOMBRE, files=F, target='production', projectSettings=dict(framework=None, buildCommand=None, outputDirectory=None, installCommand=None)))
 while d.get('readyState') not in ('READY', 'ERROR', 'CANCELED'): time.sleep(3); d = api('GET', '/v13/deployments/'+d['id'])
-print(d['readyState'], len(F), 'archivos', round(sum(f['size'] for f in F)/1e6, 1), 'MB', ' '.join('https://'+a for a in d.get('alias', [])) or d.get('url'))
+print(d['readyState'], len(F), 'archivos', round(sum(f['size'] for f in F)/1e6, 1), 'MB', ' '.join('https://'+a['name'] for a in api('GET', f'/v9/projects/{NOMBRE}/domains')['domains']))   # las demas direcciones piden cuenta de Vercel
