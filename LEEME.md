@@ -8,8 +8,8 @@
 | Escena | `python armar.py` |
 | Prueba de huecos | `python huecos.py` (debe dar casi 0) |
 | Mapas UV | `python hornear.py uv` |
-| Exportar | `python exportar.py` (al final corre `pesos.py`) |
-| Luz | `bash todo.sh python` (cerca de una hora) y luego `python pesos.py` |
+| Exportar | `python exportar.py` (al final corre `ligero.py` y `pesos.py`) |
+| Luz | `bash todo.sh python` (cerca de una hora) y luego `python ligero.py` y `python pesos.py` |
 
 - `casco.py`: muros, vanos y niveles, en metros. Todo corregido con las fotos.
 - `piso1.py`: todo lo fijo del primer piso (plataforma, escalera, cocina, patio, baño, ventanas, cortinas, puerta).
@@ -19,6 +19,8 @@
 - `materiales.json`: colores y acabados, compartidos por Blender y la página.
 
 Hay dos juegos de luz: vacío (`shell0`, `shell1`, `furn0`, `furn1`) y amoblado (`shell0m`, `shell1m`, `mueb0`, `mueb1`). La página baja los muebles (`modelo_m.json`) solo cuando alguien toca Amoblado.
+
+En celular la página usa las texturas reducidas de `web/movil/` (las crea `ligero.py`), abre las imágenes de una en una y recuerda dónde estabas: si el teléfono la cierra por memoria, vuelve al mismo cuarto con menos calidad. Se camina con el círculo o con dos toques en el piso.
 
 Si cambia la geometría hay que repetir UV y luz. Si solo cambia un color, basta con exportar.
 

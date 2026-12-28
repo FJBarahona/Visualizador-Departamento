@@ -4,12 +4,24 @@ const $ = id => document.getElementById(id), { PI, min, max, abs, hypot, sin, co
 const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const LM = 6, ENV = 16, FONDO = 8, FUERA = .55;              // escalas de la luz horneada (raiz cuadrada en 8 bits)
 
+// ---------- celular: menos memoria, y volver al mismo sitio si el telefono recarga la pagina ----------
+const TACTIL = matchMedia('(pointer:coarse)').matches; document.documentElement.classList.toggle('tactil', TACTIL);
+const CLAVE = 'recorrido', lee = () => { try { return JSON.parse(localStorage.getItem(CLAVE)); } catch { return null; } }, anota = v => { try { localStorage.setItem(CLAVE, JSON.stringify(v)); } catch { /* sin permiso: no se recuerda */ } };
+const antes = lee(), hace = antes ? Date.now() - antes.t : 9e9, cayo = !!antes?.vivo && hace < 15e3;   // se cerro de golpe hace un instante: fue por memoria
+const recarga = cayo || hace < 18e5 && performance.getEntriesByType('navigation')[0]?.type === 'reload';
+let fallas = min(2, (hace < 216e5 ? antes.fallas | 0 : 0) + (cayo ? 1 : 0)), vivo = true;            // cada caida baja un escalon la calidad
+let foto = () => ({ yo: recarga ? antes.yo : null, maq: recarga && antes.maq, piso: antes?.piso, am: recarga && antes.am }); // mientras carga se conserva lo anterior
+const guarda = () => anota({ t: Date.now(), vivo, fallas, ...foto() }), cuida = v => { vivo = v; guarda(); };
+guarda(); setInterval(() => { if (vivo) guarda(); }, 1000); addEventListener('pagehide', () => cuida(false)); document.addEventListener('visibilitychange', () => cuida(!document.hidden));
+const TOPE = [4096, 1536, 1024][fallas], NITIDEZ = TACTIL ? [2, 1.5, 1.15][fallas] : 2;
+
 // ---------- ambientes ----------
 const V = [ // nombre, x, y, piso, rumbo (0 este, 90 calle), clave de area, inclinacion
-  ['Entrada', 9.2, 3.4, 0, 184, 'Sala comedor', -.1], ['Sala', 6.35, 2.0, 0, 54, 'Sala comedor', -.05], ['Escalera', 7.9, 4.75, 0, -86, 'Sala comedor', .06],
-  ['Cocina', 4.2, 3.3, 0, 152, 'Cocina y lavandería', -.12], ['Patio lavandería', 2.35, .95, 0, 190, 'Patio', -.14], ['Baño de visita', 3.68, 2.36, 0, 236, 'Baño de visita', -.42],
-  ['Pasillo', 5.8, .6, 1, 86, '', -.12], ['Dormitorio 1', 4.62, 2.72, 1, 166, 'Dormitorio 1', -.16], ['Baño dormitorio 1', 4.82, 4.22, 1, 114, 'Baño del dormitorio 1', -.36],
-  ['Dormitorio 2', 5.95, 3.3, 1, 60, 'Dormitorio 2', -.18], ['Dormitorio 3', 8.55, 2.0, 1, 66, 'Dormitorio 3', -.12], ['Baño del pasillo', 4.92, .5, 1, 150, 'Baño del pasillo', -.34]];
+  // cada punto esta lo mas atras posible, con la espalda en la pared, para que se vea el cuarto entero
+  ['Entrada', 9.45, 3.5, 0, 186, 'Sala comedor', -.13], ['Sala', 5.6, .5, 0, 62, 'Sala comedor', -.13], ['Escalera', 7.6, 5.7, 0, -72, 'Sala comedor', -.06],
+  ['Cocina', 5.0, 3.5, 0, 168, 'Cocina y lavandería', -.15], ['Patio lavandería', 2.4, 1.2, 0, 196, 'Patio', -.2], ['Baño de visita', 3.8, 2.4, 0, 238, 'Baño de visita', -.35],
+  ['Pasillo', 5.8, .4, 1, 88, '', -.14], ['Dormitorio 1', 5.0, 2.5, 1, 168, 'Dormitorio 1', -.15], ['Baño dormitorio 1', 4.8, 4.0, 1, 102, 'Baño del dormitorio 1', -.3],
+  ['Dormitorio 2', 5.7, 3.1, 1, 66, 'Dormitorio 2', -.15], ['Dormitorio 3', 8.3, 1.7, 1, 68, 'Dormitorio 3', -.13], ['Baño del pasillo', 5.0, .6, 1, 148, 'Baño del pasillo', -.3]];
 const ZONAS = [[['Escalera', 8.55, .1, 9.8, 2.85], ['Patio lavandería', .1, -.2, 2.66, 1.55], ['Baño de visita', 2.7, .85, 3.98, 2.75], ['Cocina', .1, 1.5, 4.05, 5.7], ['Cocina', 4, 3.69, 5.17, 5.8], ['Cocina', 4, 1.2, 4.74, 3.7], ['Entrada', 8.9, 2.85, 9.8, 3.95], ['Sala', 4.7, .1, 9.8, 6.5]],
   [['Baño dormitorio 1', 4.0, 3.92, 5.12, 6.4], ['Baño del pasillo', 2.7, .1, 5.19, 1.9], ['Pasillo', 5.18, .1, 6.4, 2.97], ['Escalera', 6.35, .1, 9.8, 1.3], ['Dormitorio 2', 5.2, 2.95, 8.07, 6.3], ['Dormitorio 3', 6.4, 1.3, 11, 7.4], ['Dormitorio 1', 0, 1.6, 5.2, 5.6]]];
 const CORTE = [2.18, 5.35];                       // altura a la que se corta cada piso en la maqueta
@@ -19,6 +31,8 @@ let plano; const bar = $('carga');
 const pide = async (u, cb) => { const r = await fetch(u); if (!r.ok) throw Error(u + ' ' + r.status); if (!r.body) { const b = await r.blob(); cb(b.size); return b; }
   const rd = r.body.getReader(), p = []; for (;;) { const { done, value } = await rd.read(); if (done) break; p.push(value); cb(value.length); } return new Blob(p); };
 const img = async b => { const i = new Image(); i.src = URL.createObjectURL(b); await i.decode(); return i; };
+const bota = i => { URL.revokeObjectURL(i.src); i.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; };   // suelta la copia que ya esta en la tarjeta grafica
+const binario = s => { const t = atob(s), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a.buffer; };
 
 const lz = $('lienzo'), esc = new T.Scene(), cam = new T.PerspectiveCamera(60, 1, .04, 200);
 let R; const ENVS = {}, GR = {}, uni = {}, espejos = [];
@@ -34,21 +48,27 @@ const uF = { value: FUERA }, uCam = { value: new T.Vector3() }; // brillo de la 
 const LUZ = {};                                  // exposicion de cada ambiente, segun su luz
 
 async function cargar() {
-  R = new T.WebGLRenderer({ canvas: lz, antialias: true, powerPreference: 'high-performance' });
-  R.toneMapping = T.AgXToneMapping; R.toneMappingExposure = 1.0; R.setPixelRatio(min(devicePixelRatio, 2));
+  R = new T.WebGLRenderer({ canvas: lz, antialias: fallas < 2, powerPreference: 'high-performance' });
+  R.toneMapping = T.AgXToneMapping; R.toneMappingExposure = 1.0; R.setPixelRatio(min(devicePixelRatio, NITIDEZ));
   plano = await (await fetch('plano.json')).json();
-  const F = {}, baja = async (pesos, avisa) => { const nom = Object.keys(pesos), tot = nom.reduce((a, n) => a + pesos[n], 0); let got = 0; const cb = n => { got += n; avisa(min(.99, got / tot), got, tot); };
-    await Promise.all(nom.map(async n => { const b = await pide(n, cb); F[n] = n.endsWith('.json') ? Uint8Array.from(atob(JSON.parse(await b.text()).datos), c => c.charCodeAt(0)).buffer : await img(b); })); };
+  const F = {}, chico = TACTIL && plano.ligeros || {}, baja = async (pesos, avisa) => { const nom = Object.keys(pesos), tot = nom.reduce((a, n) => a + (chico[n] || pesos[n]), 0); let got = 0; const cb = n => { got += n; avisa(min(.99, got / tot), got, tot); };
+    await Promise.all(nom.map(async n => { const b = await pide(chico[n] ? 'movil/' + n : n, cb); F[n] = n.endsWith('.json') ? binario(JSON.parse(await b.text()).datos) : b; })); };
+  // las imagenes se abren de una en una: a la tarjeta grafica y afuera, para no juntar todas en memoria
+  const cola = [], pon = (n, ...ts) => { cola.push([n, ts]); return ts[0]; };
+  const sube = async () => { while (cola.length) { const [n, ts] = cola.shift(), i = await img(F[n]), g = max(i.width, i.height), lz2 = g > TOPE && document.createElement('canvas');
+    if (lz2) { lz2.width = Math.round(i.width * TOPE / g); lz2.height = Math.round(i.height * TOPE / g); lz2.getContext('2d').drawImage(i, 0, 0, lz2.width, lz2.height); }
+    ts[0].image = lz2 || i; for (const t of ts) t.needsUpdate = true; for (const t of ts) R.initTexture(t); ts[0].source.data = null; if (lz2) lz2.width = lz2.height = 0; bota(i); if (n.startsWith('tex/')) delete tex['=' + n.slice(4, -4)]; else if (!/shell/.test(n)) delete F[n]; } };
   await baja(plano.pesos, (p, got, tot) => { bar.firstElementChild.style.setProperty('--p', p * 100 + '%'); bar.lastElementChild.textContent = `Cargando ${(got / 1e6).toFixed(1)} de ${(tot / 1e6).toFixed(1)} MB`; });
   const tex = {}; const aniso = min(8, R.capabilities.getMaxAnisotropy());
-  const textura = (n, s, srgb) => { const k = n + s; if (tex[k]) return tex[k]; const t = new T.Texture(F[`tex/${n}.jpg`]); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / s, 1 / s); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = aniso; t.needsUpdate = true; return tex[k] = t; };
-  const luz = {}, ponLuz = L => { for (const g of L) { const t = luz[g] = new T.Texture(F[`luz/${g}.webp`]); t.channel = 1; t.generateMipmaps = false; t.minFilter = T.LinearFilter; t.needsUpdate = true; } }; ponLuz(['shell0', 'shell1', 'furn0', 'furn1']);
-  const calle = new T.Texture(F['luz/calle.webp']); calle.channel = 1; calle.anisotropy = aniso; calle.needsUpdate = true;
+  const textura = (n, s, srgb) => { const k = n + s; if (tex[k]) return tex[k]; const L = tex['=' + n]; let t; if (L) { t = L[0].clone(); L.push(t); } else { t = new T.Texture(); tex['=' + n] = [t]; cola.push([`tex/${n}.jpg`, tex['=' + n]]); }   // la misma imagen a otra escala no ocupa el doble
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / s, 1 / s); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = aniso; return tex[k] = t; };
+  const luz = {}, ponLuz = L => { for (const g of L) { const t = luz[g] = new T.Texture(); t.channel = 1; t.generateMipmaps = false; t.minFilter = T.LinearFilter; pon(`luz/${g}.webp`, t); } }; ponLuz(['shell0', 'shell1', 'furn0', 'furn1']);
+  const calle = pon('luz/calle.webp', new T.Texture()); calle.channel = 1; calle.anisotropy = aniso;
 
   // sondas de reflejo por ambiente
   const pm = new T.PMREMGenerator(R), cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
   for (const n in plano.sonda) {
-    const im = F[`luz/env_${n}.webp`], w = cv.width = im.width, h = cv.height = im.height; cx.drawImage(im, 0, 0); const d = cx.getImageData(0, 0, w, h).data, a = new Uint16Array(w * h * 4);
+    const im = await img(F[`luz/env_${n}.webp`]), w = cv.width = im.width, h = cv.height = im.height; cx.drawImage(im, 0, 0); bota(im); delete F[`luz/env_${n}.webp`]; const d = cx.getImageData(0, 0, w, h).data, a = new Uint16Array(w * h * 4);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = (y * w + (x + w / 4) % w) * 4, o = ((h - 1 - y) * w + x) * 4; for (let c = 0; c < 3; c++) { const v = d[s + c] / 255; a[o + c] = T.DataUtils.toHalfFloat(v * v * ENV); } a[o + 3] = 15360; }
     { let q = 0, l = 0; for (let y = 0; y < h; y++) { const k = sin((y + .5) / h * PI); for (let x = 0; x < w; x += 2) { const o = (y * w + x) * 4, v = (d[o] ** 2 * .2126 + d[o + 1] ** 2 * .7152 + d[o + 2] ** 2 * .0722) / 65025 * ENV; q += k; l += Math.log(max(.02, min(v, 4))) * k; } } LUZ[n] = Math.exp(l / q); } // promedio logaritmico: las ventanas no mandan
     const t = new T.DataTexture(a, w, h, T.RGBAFormat, T.HalfFloatType); t.mapping = T.EquirectangularReflectionMapping; t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; ENVS[n] = pm.fromEquirectangular(t).texture; t.dispose();
@@ -94,11 +114,12 @@ async function cargar() {
   } };
   arma(0);
   // muebles: se bajan recien cuando alguien los pide, con su propia luz
-  uni.amoblar = async (si, avisa) => { if (si && !GR.mueb0) { await baja(plano.pesosM, avisa); ponLuz(['shell0m', 'shell1m', 'mueb0', 'mueb1']); arma(1); }
-    for (const g of ['mueb0', 'mueb1', 'nolmM']) if (GR[g]) GR[g].visible = si; for (const g of ['shell0', 'shell1']) for (const m of GR[g].children) if (m.material.lightMap) m.material.lightMap = luz[si ? g + 'm' : g]; };
+  uni.amoblar = async (si, avisa) => { if (si && !GR.mueb0) { await baja(plano.pesosM, avisa); ponLuz(['mueb0', 'mueb1']); arma(1); for (const g of ['mueb0', 'mueb1', 'nolmM']) if (GR[g]) GR[g].visible = false; await sube(); }
+    for (const g of ['shell0', 'shell1']) { const a = si ? g + 'm' : g, z = si ? g : g + 'm'; if (!luz[a]) { ponLuz([a]); await sube(); } for (const m of GR[g].children) if (m.material.lightMap) m.material.lightMap = luz[a]; if (TACTIL && luz[z]) { luz[z].dispose(); delete luz[z]; } }   // en celular solo queda la luz que se usa
+    for (const g of ['mueb0', 'mueb1', 'nolmM']) if (GR[g]) GR[g].visible = si; };
 
   // vista exterior: dos panoramas con su distancia, para que la calle se mueva como debe al caminar; arriba, el cielo
-  const cielo = (n, w) => { const t = new T.Texture(F[`luz/${n}.webp`]); t.wrapS = w; t.generateMipmaps = false; t.minFilter = T.LinearFilter; t.needsUpdate = true; return { value: t }; }, B = T.ClampToEdgeWrapping;
+  const cielo = (n, w) => { const t = pon(`luz/${n}.webp`, new T.Texture()); t.wrapS = w; t.generateMipmaps = false; t.minFilter = T.LinearFilter; return { value: t }; }, B = T.ClampToEdgeWrapping;
   uni.cielo = new T.Mesh(new T.SphereGeometry(80, 48, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { t: cielo('fondo', T.RepeatWrapping), v: cielo('vista', B), vd: cielo('vista_d', B), w: cielo('oeste', B), wd: cielo('oeste_d', B), uF, uCam }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `uniform sampler2D t,v,vd,w,wd;uniform vec3 uCam;uniform float uF;varying vec3 d;
       vec2 an(vec3 n){return degrees(vec2(atan(-n.x,n.z),asin(clamp(n.y,-1.,1.))));}
@@ -119,6 +140,7 @@ async function cargar() {
     for (const [a, b] of [[D, A], [A, [-.12, -.18]], [[-.12, -.18], [10.0, -.18]], [[10.0, -.18], B], [B, C]]) q([a[0], h, a[1]], [b[0], h, b[1]], [b[0], l, b[1]], [a[0], l, a[1]]);
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); uni.base = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xb9c0c2, side: T.DoubleSide, toneMapped: false })); uni.base.visible = false; esc.add(uni.base); }
   uni.marca = new T.Mesh(new T.RingGeometry(.13, .17, 40).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, depthTest: true, toneMapped: false })); uni.marca.visible = false; esc.add(uni.marca);
+  bar.lastElementChild.textContent = 'Preparando los ambientes'; await sube();
 }
 
 // ---------- piso, choques y rutas ----------
@@ -154,26 +176,27 @@ function ruta(a, b) { // A*
 const suave = r => { let p = r.map(n => ({ x: n.i * PASO, y: n.j * PASO, z: n.z })); for (let k = 0; k < 14; k++) p = p.map((q, i) => i && i < p.length - 1 ? { x: (p[i - 1].x + q.x * 2 + p[i + 1].x) / 4, y: (p[i - 1].y + q.y * 2 + p[i + 1].y) / 4, z: q.z } : q); return p; };
 
 // ---------- estado ----------
-const yo = { x: 9.2, y: 3.4, z: SA, r: 184 * PI / 180, p: -.08, ojo: SA }, maq = { on: true, piso: 0, a: innerWidth < innerHeight ? .16 : 1.12, e: 1.02, d: 1 }; let viaje = null, guia = null, zoom = 1, ancho = 1, sucio = 3; const teclas = new Set(), jo = { x: 0, y: 0 };
+const yo = { x: 9.4, y: 3.5, z: SA, r: 186 * PI / 180, p: -.13, ojo: SA }, maq = { on: true, piso: 0, a: innerWidth < innerHeight ? .16 : 1.12, e: 1.02, d: 1 }; let viaje = null, guia = null, zoom = 1, ancho = 1, sucio = 3; const teclas = new Set(), jo = { x: 0, y: 0 };
 const ang = d => atan2(sin(d), cos(d)), nivel = () => yo.z > 1.7 ? 1 : 0;
 const zona = () => { const k = nivel(); if (sitio !== null) { const v = V[sitio]; if (v[3] === k && hypot(yo.x - v[1], yo.y - v[2]) < .3) return v[0]; } if (!k && yo.z > -.3) return 'Escalera'; for (const [n, a, b, c, d] of ZONAS[k]) if (yo.x >= a && yo.x <= c && yo.y >= b && yo.y <= d) return n; return ''; };
 function ir(x, y, z, rumbo, fin, mira = -.07) { const a = cerca(yo.x, yo.y, yo.z), b = cerca(x, y, z), r = ruta(a, b); if (!r) return; let p = suave(r); if (p.length < 2) p.push({ ...p[0] }); p[0] = { x: yo.x, y: yo.y, z: yo.z }; const L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y)); const t = L.at(-1);
   if (quieto) { Object.assign(yo, { x: p.at(-1).x, y: p.at(-1).y, z: b.z, ojo: b.z }); if (rumbo != null) { yo.r = rumbo; yo.p = mira; } sucio = 3; fin?.(); return; }
   viaje = { p, L, t, s: 0, v: 0, vm: guia ? 1.25 : max(1.5, min(3.2, t / 3.2)), rumbo, fin, mira, x: p.at(-1).x, y: p.at(-1).y, z: b.z }; sucio = 3; }
 let sitio = null; // ultimo ambiente pedido: su nombre se queda mientras no te muevas de ahi
-const irA = i => { sitio = i; const [, x, y, k, r, , m] = V[i]; ir(x, y, nivelDe(x, y, k), r * PI / 180, null, m); };
+const irA = i => { sitio = i; zoom = 1; const [, x, y, k, r, , m] = V[i]; ir(x, y, nivelDe(x, y, k), r * PI / 180, null, m); };
 const txGuia = () => { $('bGuia').textContent = guia ? 'Detener' : innerWidth < 560 ? 'Guiado' : 'Recorrido guiado'; };
+function hoja() { const h = $('hoja'); if (!h.open) { for (const b of $('hLista').querySelectorAll('button')) b.ariaPressed = !maq.on && b.textContent === zona(); h.showModal(); h.scrollTop = 0; } }
 function parar() { viaje = null; if (guia) { guia = null; txGuia(); } }
 const ORDEN = [0, 1, 3, 4, 5, 2, 6, 11, 7, 8, 9, 10];
 function guiar() { if (guia) { parar(); return; } if (maq.on) caminar(); guia = { n: 0, t: 0 }; txGuia(); pasoGuia(); }
-function pasoGuia() { if (!guia) return; if (guia.n >= ORDEN.length) { parar(); return; } guia.t = 0; const i = sitio = ORDEN[guia.n++], [, x, y, k, r, , m] = V[i], g = guia; ir(x, y, nivelDe(x, y, k), r * PI / 180, () => { if (guia === g) guia.t = performance.now() + 2600; }, m); }
+function pasoGuia() { if (!guia) return; zoom = 1; if (guia.n >= ORDEN.length) { parar(); return; } guia.t = 0; const i = sitio = ORDEN[guia.n++], [, x, y, k, r, , m] = V[i], g = guia; ir(x, y, nivelDe(x, y, k), r * PI / 180, () => { if (guia === g) guia.t = performance.now() + 2600; }, m); }
 
 // ---------- exposicion: el ojo se acostumbra a la luz de cada ambiente ----------
 let expo = 1.45; const CUARTO = { 'Entrada': 'sala', 'Sala': 'sala', 'Escalera': 'sala', 'Cocina': 'cocina', 'Patio lavandería': 'patio', 'Baño de visita': 'bano1', 'Pasillo': 'hall', 'Dormitorio 1': 'dorm1', 'Baño dormitorio 1': 'bano3', 'Dormitorio 2': 'dorm2', 'Dormitorio 3': 'dorm3', 'Baño del pasillo': 'bano2' };
 const expoDe = () => { const l = LUZ[nivel() && zona() === 'Escalera' ? 'hall' : CUARTO[zona()]]; return l ? max(1.3, min(3.7, 2.6 * (EXPO0 / l) ** .75)) : expo; }, EXPO0 = .15;
 
 // ---------- vistas ----------
-function caminar() { maq.on = false; document.body.classList.remove('maqueta', 'inicio'); $('bCaminar').ariaPressed = true; $('bMaqueta').ariaPressed = false; modo(); lz.focus({ preventScroll: true }); }
+function caminar() { maq.on = false; zoom = 1; document.body.classList.remove('maqueta', 'inicio'); $('bCaminar').ariaPressed = true; $('bMaqueta').ariaPressed = false; modo(); lz.focus({ preventScroll: true }); }
 function maqueta(p) { parar(); maq.on = true; if (p != null) maq.piso = p; document.body.classList.add('maqueta'); $('bCaminar').ariaPressed = false; $('bMaqueta').ariaPressed = true; $('bPiso1').ariaPressed = !maq.piso; $('bPiso2').ariaPressed = !!maq.piso; modo(); }
 function modo() { const m = maq.on; R.clippingPlanes = m ? [new T.Plane(new T.Vector3(0, -1, 0), CORTE[maq.piso])] : []; uni.capas.forEach((c, i) => c.visible = m && i === maq.piso); uni.cielo.visible = GR.calle.visible = !m; uni.base.visible = m && !maq.piso; for (const e of espejos) e.visible = !m; esc.background = new T.Color(oscuro() ? '#22282b' : '#dfe5e6'); expo = m ? .92 : expoDe(); R.toneMappingExposure = expo; uni.marca.visible = false; sucio = 3; }
 let W = 1, HH = 1; function medir() { W = innerWidth; HH = innerHeight; R.setSize(W, HH, false); sucio = 3; mapaBase(); txGuia(); }
@@ -186,28 +209,43 @@ function mapa() { if (!mini.width || maq.on) return; if (mini.width < 20) mapaBa
   c.lineWidth = .05; c.globalAlpha = .5; c.strokeStyle = st.color; c.beginPath(); for (let i = 0; i < 9; i++) { const x = EX - .25 * i; c.moveTo(x, .15); c.lineTo(x, EY); } if (!k) { for (let i = 0; i < 7; i++) { const y = EI - .25 * i; c.moveTo(EX, y); c.lineTo(9.7, y); } for (const L of [[5.17, 4.52, 5.15, 3.92, 4.955, 3.69, 4.33, 3.69, 4.43, 2.01, 4.73, 2, 4.74, 1.242], [4.75, 3.69, 4.73, 2]]) for (let i = 0; i < L.length; i += 2) c[i ? 'lineTo' : 'moveTo'](L[i], L[i + 1]); } c.stroke(); c.globalAlpha = 1;
   const ac = getComputedStyle($('bGuia')).color; if (viaje) { c.strokeStyle = ac; c.lineWidth = .09; c.setLineDash([.2, .16]); c.beginPath(); viaje.p.forEach((q, i) => (q.z > 1.7 ? 1 : 0) === k ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y)); c.stroke(); c.setLineDash([]); }
   c.fillStyle = ac; c.globalAlpha = .28; c.beginPath(); c.moveTo(yo.x, yo.y); c.arc(yo.x, yo.y, 1.5, yo.r - .55, yo.r + .55); c.fill(); c.globalAlpha = 1; c.beginPath(); c.arc(yo.x, yo.y, .24, 0, 7); c.fill(); }
-mini.addEventListener('click', e => { const b = mini.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * (MX[2] - MX[0]) + MX[0], y = (e.clientY - b.top) / b.height * (MX[3] - MX[1]) + MX[1]; parar(); ir(x, y, nivel() ? UP : SA, null); });
+mini.addEventListener('click', e => { if (TACTIL) { hoja(); return; } const b = mini.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * (MX[2] - MX[0]) + MX[0], y = (e.clientY - b.top) / b.height * (MX[3] - MX[1]) + MX[1]; parar(); ir(x, y, nivel() ? UP : SA, null); });
 
 // ---------- controles ----------
-const ptr = new Map(); let toque = null, pin = 0; const ray = new T.Raycaster();
+const ptr = new Map(); let toque = null, pin = 0, dedo = null; const ray = new T.Raycaster();
+function destino(h) { const p = h.point, z = alturas(p.x, p.z).find(a => abs(a - p.y) < .13); return h.face.normal.y > .6 && z !== undefined ? { x: p.x, y: p.z, z } : null; }   // solo piso y gradas: tocar una pared o el techo no te lleva a ningun lado
 function apunta(e) { ray.setFromCamera(new T.Vector2(e.clientX / W * 2 - 1, 1 - e.clientY / HH * 2), cam); const pl = maq.on ? CORTE[maq.piso] : 99; return ray.intersectObjects([GR.shell0, GR.shell1, GR.furn0, GR.furn1, ...(amoblado ? [GR.mueb0, GR.mueb1] : [])], true).find(h => h.point.y < pl && h.object.material.transparent !== true); }
-lz.addEventListener('pointerdown', e => { lz.setPointerCapture(e.pointerId); lz.focus({ preventScroll: true }); ptr.set(e.pointerId, [e.clientX, e.clientY]); toque = ptr.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pin = hypot(a[0] - b[0], a[1] - b[1]); } });
-lz.addEventListener('pointermove', e => { const a = ptr.get(e.pointerId); if (!a) return; const dx = e.clientX - a[0], dy = e.clientY - a[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]); if (toque && hypot(e.clientX - toque.x, e.clientY - toque.y) > 7) toque = null; if (document.body.classList.contains('inicio')) return;
+const agarra = (el, e) => { try { el.setPointerCapture(e.pointerId); } catch { /* el dedo ya se levanto */ } };
+let doble = null; // en pantalla tactil se camina con dos toques: uno solo se da sin querer
+lz.addEventListener('pointerdown', e => { agarra(lz, e); lz.focus({ preventScroll: true }); ptr.set(e.pointerId, [e.clientX, e.clientY]); toque = ptr.size === 1 && dedo === null ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pin = hypot(a[0] - b[0], a[1] - b[1]); } });
+lz.addEventListener('pointermove', e => { const a = ptr.get(e.pointerId); if (!a) return; const dx = e.clientX - a[0], dy = e.clientY - a[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]); if (toque && hypot(e.clientX - toque.x, e.clientY - toque.y) > 8) toque = doble = null; if (document.body.classList.contains('inicio')) return;
   if (ptr.size === 2) { const [p, q] = [...ptr.values()], d = hypot(p[0] - q[0], p[1] - q[1]); acercar(pin / d); pin = d; return; }
   if (maq.on) { maq.a += dx * .006; maq.e = max(.3, min(1.5, maq.e + dy * .005)); } else { const k = cam.fov / HH * PI / 180 * 1.15; if (guia) parar(); if (viaje) viaje.libre = true; yo.r -= dx * k; yo.p = max(-1.2, min(1.2, yo.p + dy * k)); } sucio = 3; });
-const suelta = e => { ptr.delete(e.pointerId); if (!toque || e.type !== 'pointerup' || performance.now() - toque.t > 450 || document.body.classList.contains('inicio')) return; toque = null; const h = apunta(e); if (!h) return; const p = h.point;
+const suelta = e => { ptr.delete(e.pointerId); if (!toque || e.type !== 'pointerup' || performance.now() - toque.t > (e.pointerType === 'mouse' ? 450 : 280) || document.body.classList.contains('inicio')) return; toque = null; const ya = performance.now();
+  if (e.pointerType !== 'mouse' && !maq.on) { const d = doble && ya - doble.t < 400 && hypot(e.clientX - doble.x, e.clientY - doble.y) < 36; doble = d ? null : { t: ya, x: e.clientX, y: e.clientY }; if (!d) return; }
+  const h = apunta(e); if (!h) return; const p = h.point;
   if (maq.on) { const n = cerca(p.x, p.z, maq.piso ? UP : SA); Object.assign(yo, { x: n.i * PASO, y: n.j * PASO, z: n.z, ojo: n.z, r: maq.a + PI, p: -.05 }); const v = V.find(a => a[0] === zona()); if (v) { yo.r = v[4] * PI / 180; yo.p = v[6] ?? -.07; } caminar(); return; }
-  parar(); ir(p.x, p.z, p.y > 2.2 ? UP : (nivel() && p.y > 1.7 ? UP : min(p.y, yo.z + .1)), null); if (viaje) { uni.marca.position.set(viaje.x, viaje.z + .02, viaje.y); uni.marca.visible = true; } };
-lz.addEventListener('pointerup', suelta); lz.addEventListener('pointercancel', suelta);
-function acercar(f) { if (maq.on) maq.d = max(.3, min(1.7, maq.d * f)); else zoom = max(.5, min(1.12, zoom * f)); sucio = 3; }
+  const d = destino(h); if (!d) return; parar(); sitio = null; ir(d.x, d.y, d.z, null); if (viaje) { uni.marca.position.set(viaje.x, viaje.z + .02, viaje.y); uni.marca.visible = true; } };
+lz.addEventListener('pointerup', suelta); lz.addEventListener('pointercancel', suelta); lz.addEventListener('lostpointercapture', e => ptr.delete(e.pointerId));
+function acercar(f) { if (maq.on) maq.d = max(.3, min(1.7, maq.d * f)); else zoom = max(.5, min(1.1, zoom * f)); sucio = 3; }
 lz.addEventListener('wheel', e => { e.preventDefault(); acercar(Math.exp(e.deltaY * .0009)); }, { passive: false });
 addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey || $('ayuda').open || document.body.classList.contains('inicio')) return; if (/^(Key[WASD]|Arrow\w+|Shift\w+)$/.test(e.code)) { if (e.code.startsWith('Arrow')) { if (document.activeElement !== lz && document.activeElement !== document.body) return; e.preventDefault(); } teclas.add(e.code); if (!e.code.startsWith('Shift')) parar(); } });
-addEventListener('keyup', e => teclas.delete(e.code)); addEventListener('blur', () => teclas.clear());
-{ const p = $('palanca'), b = p.firstElementChild; let id = null; const mv = e => { if (e.pointerId !== id) return; const r = p.getBoundingClientRect(), m = r.width / 2; let x = (e.clientX - r.left - m) / m, y = (e.clientY - r.top - m) / m; const l = max(1, hypot(x, y)); jo.x = x / l; jo.y = y / l; b.style.transform = `translate(${jo.x * m * .7}px,${jo.y * m * .7}px)`; };
-  p.addEventListener('pointerdown', e => { id = e.pointerId; p.setPointerCapture(id); parar(); mv(e); }); p.addEventListener('pointermove', mv); for (const t of ['pointerup', 'pointercancel']) p.addEventListener(t, () => { id = null; jo.x = jo.y = 0; b.style.transform = ''; }); }
+addEventListener('keyup', e => teclas.delete(e.code));
+// palanca: nace donde apoyas el pulgar y vuelve a cero apenas lo levantas
+const pal = $('palanca'), aro = pal.firstElementChild, bola = aro.firstElementChild; let centro = null;
+function quietaPalanca() { dedo = centro = null; jo.x = jo.y = 0; aro.style.transform = bola.style.transform = ''; pal.classList.remove('activa'); }
+pal.addEventListener('pointerdown', e => { quietaPalanca(); parar(); dedo = e.pointerId; agarra(pal, e); const r = pal.getBoundingClientRect(), R0 = aro.offsetWidth / 2; centro = [e.clientX, e.clientY, R0 * .72];   // el centro es el dedo: apoyarlo nunca te mueve
+  aro.style.transform = `translate(${e.clientX - r.left - aro.offsetLeft - R0}px,${e.clientY - r.top - aro.offsetTop - R0}px)`; pal.classList.add('activa'); });
+pal.addEventListener('pointermove', e => { if (e.pointerId !== dedo) return; const x = (e.clientX - centro[0]) / centro[2], y = (e.clientY - centro[1]) / centro[2], l = hypot(x, y), k = l < .16 ? 0 : min(1, (l - .16) / .84) / l; jo.x = x * k; jo.y = y * k; const m = centro[2] / max(1, l); bola.style.transform = `translate(${x * m}px,${y * m}px)`; });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pal.addEventListener(t, e => { if (e.pointerId === dedo) quietaPalanca(); });
+// si el telefono se queda con el gesto (notificacion, cambio de app), el aviso de "dedo levantado" se pierde: se cuentan los dedos que de verdad siguen en la pantalla
+const sueltaTodo = () => { quietaPalanca(); ptr.clear(); teclas.clear(); toque = doble = null; };
+for (const t of ['touchstart', 'touchend', 'touchcancel']) addEventListener(t, e => { const q = [...e.touches].map(a => a.target); if (dedo !== null && !q.some(a => pal.contains(a))) quietaPalanca(); const n = q.filter(a => a === lz).length; for (const k of ptr.keys()) { if (ptr.size <= n) break; ptr.delete(k); } }, { capture: true, passive: true });
+for (const t of ['blur', 'pagehide']) addEventListener(t, sueltaTodo); document.addEventListener('visibilitychange', sueltaTodo);
+for (const el of [lz, pal]) { el.addEventListener('touchstart', e => e.preventDefault(), { passive: false }); el.addEventListener('contextmenu', e => e.preventDefault()); } // sin lupa, menu ni zoom del telefono
 
 // ---------- bucle ----------
-let ant = 0, lento = 0, nomb = null; const vel = { x: 0, y: 0 };
+let ant = 0, lento = 0, nomb = null, andando = false; const vel = { x: 0, y: 0 };
 function cuadro(t) {
   requestAnimationFrame(cuadro); const dt = min(.05, (t - ant) / 1000 || .016), real = t - ant; ant = t; let mov = false;
   if (maq.on) { if (document.body.classList.contains('inicio') && !quieto) { maq.a += dt * .05; sucio = 2; } }
@@ -222,10 +260,11 @@ function cuadro(t) {
     const dz = yo.z - yo.ojo; if (abs(dz) > .0005) { yo.ojo += dz * (1 - Math.exp(-dt * 9)); mov = true; } }
   { const a = !maq.on && nomb?.startsWith('Baño') ? 1.3 : 1; if (abs(a - ancho) > .002) { ancho += (a - ancho) * min(1, dt * 3); mov = true; } } if (!maq.on) { const e = expoDe(); if (abs(e - expo) > .004) { expo += (e - expo) * min(1, dt * 1.8); R.toneMappingExposure = expo; mov = true; } uF.value = FUERA * 1.45 / expo; } if (mov) sucio = 3; if (sucio <= 0) return; sucio--;
   const as = W / HH; cam.aspect = as; { const n = maq.on ? 2 : .04; if (cam.near !== n) { cam.near = n; cam.far = maq.on ? 140 : 200; } }
-  if (maq.on) { const y = maq.piso ? 3.1 : 0, ini = document.body.classList.contains('inicio'), sa = abs(sin(maq.a)), ca = abs(cos(maq.a)), tg = Math.tan(19 * PI / 180), D = maq.d * (ini ? as > 1 ? 1.5 : 1.25 : as > 1 ? 1.13 : 1) * (2.2 + 1.06 * max((5.2 * sa + 3.7 * ca) / (tg * as), (5.2 * ca + 3.7 * sa) * sin(maq.e) / tg)); cam.fov = 38; const cx = maq.piso ? 5.3 : 4.9, cz = maq.piso ? 3.5 : 3.0; cam.position.set(cx + cos(maq.a) * cos(maq.e) * D, y + sin(maq.e) * D, cz + sin(maq.a) * cos(maq.e) * D); cam.lookAt(cx, y, cz); if (ini) cam.setViewOffset(W, HH, 0, HH * .2, W, HH); else cam.clearViewOffset(); }
-  else { cam.clearViewOffset(); cam.fov = min(88, 2 * Math.atan(Math.tan((as > 1 ? 62 : 74) * PI / 360) * zoom * ancho) * 180 / PI); cam.position.set(yo.x, yo.ojo + 1.58, yo.y); cam.lookAt(yo.x + cos(yo.r) * cos(yo.p), yo.ojo + 1.58 + sin(yo.p), yo.y + sin(yo.r) * cos(yo.p)); uni.cielo.position.copy(cam.position); uCam.value.copy(cam.position); for (const e of espejos) e.visible = abs(e.position.y - cam.position.y) < 1.2 && e.userData.p.some(q => ve(yo.x, yo.y, q[0], q[1], cam.position.y)); }
-  cam.updateProjectionMatrix(); R.render(esc, cam); mapa(); rotulo();
-  if (mov && real > 34 && real < 400) { if (++lento > 25 && R.getPixelRatio() > 1) { R.setPixelRatio(max(1, R.getPixelRatio() - .35)); lento = 0; medir(); R.render(esc, cam); } } else if (lento > 0) lento -= .5; }
+  if (maq.on) { const y = maq.piso ? 3.1 : 0, ini = document.body.classList.contains('inicio'), sa = abs(sin(maq.a)), ca = abs(cos(maq.a)), tg = Math.tan(19 * PI / 180), D = maq.d * (ini ? as > 1 ? 1.55 : 1.4 : as > 1 ? 1.2 : 1.12) * (2.2 + 1.06 * max((5.2 * sa + 3.7 * ca) / (tg * as), (5.2 * ca + 3.7 * sa) * sin(maq.e) / tg)); cam.fov = 38; const cx = maq.piso ? 5.3 : 4.9, cz = maq.piso ? 3.5 : 3.0; cam.position.set(cx + cos(maq.a) * cos(maq.e) * D, y + sin(maq.e) * D, cz + sin(maq.a) * cos(maq.e) * D); cam.lookAt(cx, y, cz); if (ini) cam.setViewOffset(W, HH, 0, HH * .2, W, HH); else cam.clearViewOffset(); }
+  else { cam.clearViewOffset(); cam.fov = min(100, 2 * Math.atan(Math.min(Math.tan(47 * PI / 180), max(Math.tan(33 * PI / 180), .5317 / as)) * zoom * ancho) * 180 / PI);   // bien abierto: en vertical se ven unos 52 grados a lo ancho
+    cam.position.set(yo.x, yo.ojo + 1.58, yo.y); cam.lookAt(yo.x + cos(yo.r) * cos(yo.p), yo.ojo + 1.58 + sin(yo.p), yo.y + sin(yo.r) * cos(yo.p)); uni.cielo.position.copy(cam.position); uCam.value.copy(cam.position); for (const e of espejos) e.visible = abs(e.position.y - cam.position.y) < 1.2 && e.userData.p.some(q => ve(yo.x, yo.y, q[0], q[1], cam.position.y)); }
+  cam.updateProjectionMatrix(); R.render(esc, cam); mapa(); rotulo(); { const a = !!(viaje || guia); if (a !== andando) { andando = a; $('bAmbientes').textContent = a ? 'Detener' : 'Ambientes'; } }
+  if (mov && real > 42 && real < 400) { if (++lento > 25 && R.getPixelRatio() > 1) { R.setPixelRatio(max(1, R.getPixelRatio() - .35)); lento = 0; medir(); R.render(esc, cam); } } else if (lento > 0) lento -= .5; }
 function rotulo() { const n = maq.on ? (maq.piso ? 'Segundo piso' : 'Primer piso') : zona(); if (n === nomb) return; nomb = n; const v = V.find(a => a[0] === n), ar = v && plano.areas[v[5]]; $('nombre').textContent = n || 'Dúplex 1'; $('detalle').textContent = maq.on ? 'Toca un ambiente para entrar' : ar ? `${v[5] === n || n.startsWith('Baño') ? '' : v[5] + ', '}${ar.toLocaleString('es-PE')} m² aprox.` : 'Dúplex 1';
   for (const b of $('cuartos').children) { const on = !maq.on && b.textContent === n; b.ariaPressed = on; if (on) { const p = $('cuartos'); p.scrollTo({ left: b.offsetLeft - p.offsetLeft - p.clientWidth / 2 + b.clientWidth / 2, behavior: quieto ? 'auto' : 'smooth' }); } } }
 
@@ -238,12 +277,19 @@ async function amoblar(si) { if (ocupado || si === amoblado) return; const b = $
 // ---------- arranque ----------
 try {
   await cargar(); choques();
-  $('cuartos').append(...V.map((v, i) => { const b = document.createElement('button'); b.textContent = v[0]; b.id = 'c' + i; b.ariaPressed = false; b.onclick = () => { parar(); if (maq.on) { sitio = i; const [, x, y, k, r, , m] = v, n = cerca(x, y, nivelDe(x, y, k)); Object.assign(yo, { x: n.i * PASO, y: n.j * PASO, z: n.z, ojo: n.z, r: r * PI / 180, p: m ?? -.07 }); caminar(); } else irA(i); }; return b; }));
+  $('cuartos').append(...V.map((v, i) => { const b = document.createElement('button'); b.textContent = v[0]; b.id = 'c' + i; b.ariaPressed = false; b.onclick = () => { $('hoja').close(); parar(); if (maq.on) { sitio = i; const [, x, y, k, r, , m] = v, n = cerca(x, y, nivelDe(x, y, k)); Object.assign(yo, { x: n.i * PASO, y: n.j * PASO, z: n.z, ojo: n.z, r: r * PI / 180, p: m ?? -.07 }); caminar(); } else irA(i); }; return b; }));
+  for (const k of [0, 1]) $('hLista').append(Object.assign(document.createElement('h3'), { textContent: k ? 'Segundo piso' : 'Primer piso' }), ...V.map((v, i) => { if (v[3] !== k) return ''; const b = document.createElement('button'); b.textContent = v[0]; b.ariaPressed = false; b.onclick = () => $('c' + i).onclick(); return b; }));
+  $('bAmbientes').onclick = () => { if (viaje || guia) parar(); else hoja(); sucio = 3; }; $('hCerrar').onclick = () => $('hoja').close(); $('hGuia').onclick = () => { $('hoja').close(); guiar(); }; for (const d of [$('hoja'), $('ayuda')]) d.addEventListener('click', e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) d.close(); } });
   $('areas').append(...Object.entries(plano.areas).map(([n, a]) => { const l = document.createElement('li'); l.append(n, Object.assign(document.createElement('b'), { textContent: a.toLocaleString('es-PE') + ' m²' })); return l; }));
   modo(); addEventListener('resize', medir); new ResizeObserver(() => { mapaBase(); sucio = 3; }).observe($('mapa')); new MutationObserver(() => { modo(); }).observe(document.documentElement, { attributeFilter: ['data-theme'] }); medir();
   $('bCaminar').onclick = caminar; $('bMaqueta').onclick = () => maqueta(nivel()); $('bPiso1').onclick = () => maqueta(0); $('bPiso2').onclick = () => maqueta(1); $('bVacio').onclick = () => amoblar(false); $('bAmoblado').onclick = () => amoblar(true); $('bGuia').onclick = guiar; $('bAyuda').onclick = () => { $('ayuda').showModal(); $('ayuda').scrollTop = 0; }; $('bCerrar').onclick = () => $('ayuda').close();
   $('bEntrar').onclick = caminar; $('bEntrarGuia').onclick = () => { caminar(); guiar(); };
   bar.classList.add('listo'); $('bEntrar').disabled = $('bEntrarGuia').disabled = false;
-  const h = window.claude?.hot, e = h?.data; if (e?.yo) { Object.assign(yo, e.yo); caminar(); } h?.snapshot?.(() => document.body.classList.contains('inicio') ? {} : { yo: { x: yo.x, y: yo.y, z: yo.z, r: yo.r, p: yo.p, ojo: yo.z } });
+  const vuelve = q => { Object.assign(yo, q); if (!libre(yo.x, yo.y, yo.z, .15)) { const n = cerca(yo.x, yo.y, yo.z); Object.assign(yo, { x: n.i * PASO, y: n.j * PASO, z: n.z, ojo: n.z }); } caminar(); };
+  const h = window.claude?.hot, e = h?.data; if (e?.yo) vuelve(e.yo); else if (recarga && antes.yo) { vuelve(antes.yo); if (antes.maq) maqueta(antes.piso); if (antes.am && !cayo) amoblar(true); }
+  foto = () => ({ maq: maq.on, piso: maq.piso, am: amoblado, yo: document.body.classList.contains('inicio') ? null : { x: yo.x, y: yo.y, z: yo.z, r: yo.r, p: yo.p, ojo: yo.z } });
+  // si el telefono le quita la tarjeta grafica a la pagina, se vuelve a abrir en el mismo sitio
+  lz.addEventListener('webglcontextlost', e => { e.preventDefault(); $('pausa').hidden = false; const otra = () => { cuida(false); location.reload(); }; $('bSeguir').onclick = otra; if (document.hidden) { addEventListener('visibilitychange', () => { if (!document.hidden) otra(); }); return; } if (fallas === 2 && performance.now() < 3e4) return; fallas = min(2, fallas + 1); otra(); });   // si ni asi alcanza, espera a que toquen Continuar
+ h?.snapshot?.(() => document.body.classList.contains('inicio') ? {} : { yo: { x: yo.x, y: yo.y, z: yo.z, r: yo.r, p: yo.p, ojo: yo.z } });
   requestAnimationFrame(cuadro); window.__rec = { LUZ, uF, R, expo: () => expo, amoblar, maq, GR, nivelDe, cam, ruta, libre, suelo, alturas, yo, nodos, ir, V, cerca, viaje: () => viaje, info: () => R.info.render };
 } catch (e) { console.error(e); bar.lastElementChild.textContent = R ? 'No se pudo cargar el modelo. Revisa tu conexión y vuelve a abrir la página.' : 'Este navegador no puede mostrar gráficos 3D. Prueba con Chrome, Safari o Edge actualizados.'; }

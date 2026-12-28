@@ -24,11 +24,12 @@
 </div>
 
 <div id="mapa"><canvas id="mini" width="10" height="10" aria-label="Plano del piso. Toca un punto para caminar hasta ahí."></canvas></div>
-<div id="palanca" aria-hidden="true"><i></i></div>
+<div id="palanca" aria-hidden="true"><b><i></i></b></div>
 
 <footer id="barra">
   <button id="bGuia">Recorrido guiado</button>
   <div id="cuartos" class="scroll" aria-label="Ambientes"></div>
+  <button id="bAmbientes">Ambientes</button>
   <button id="bAyuda" aria-label="Ayuda y datos">?</button>
 </footer>
 
@@ -40,12 +41,21 @@
   <small>Hecho a partir de fotos del lugar, vacío como se entrega. Los muebles son un ejemplo y no están incluidos.</small>
 </section>
 
+<dialog id="hoja" aria-labelledby="hTit">
+  <h2 id="hTit" tabindex="-1" autofocus>¿A dónde quieres ir?</h2>
+  <button id="hGuia">Recorrido guiado</button>
+  <div id="hLista"></div>
+  <button id="hCerrar">Cerrar</button>
+</dialog>
+
+<div id="pausa" role="status" hidden><p>Retomando el recorrido</p><button id="bSeguir">Continuar</button></div>
+
 <dialog id="ayuda" autofocus>
   <h2>Cómo moverte</h2>
   <dl>
     <dt>Computadora</dt><dd>Arrastra para mirar. Camina con W A S D o las flechas, y corre con Shift. También puedes hacer clic en el piso para ir hasta ahí.</dd>
-    <dt>Celular</dt><dd>Arrastra para mirar, usa el círculo de la izquierda para caminar o toca el piso.</dd>
-    <dt>Atajos</dt><dd>Los botones de abajo y el plano pequeño te llevan caminando a cada ambiente. En Maqueta ves todo el piso desde arriba.</dd>
+    <dt>Celular</dt><dd>Camina con el círculo de la izquierda y arrastra el resto de la pantalla para mirar. También puedes tocar dos veces un punto del piso para ir hasta ahí.</dd>
+    <dt>Atajos</dt><dd>Los nombres de los ambientes y el plano pequeño te llevan caminando a cada lugar. En Maqueta ves todo el piso desde arriba.</dd>
     <dt>Muebles</dt><dd>Vacío muestra el departamento como se entrega. Amoblado agrega muebles de ejemplo para imaginar los tamaños.</dd>
   </dl>
   <h2>Ambientes</h2>

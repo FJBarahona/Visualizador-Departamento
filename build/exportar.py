@@ -19,6 +19,13 @@ def cose(me):
         t = (P-A)@d/l**2; q = (t*l > 2e-3) & (t*l < l-2e-3); q[q] = np.linalg.norm(P[q]-A-t[q][:, None]*d, axis=1) < 2e-4; T = sorted({round(float(v)*l, 4) for v in t[q]}); s0 = 0; v0 = a; ed = e
         for s in T: ed2, nv = bmesh.utils.edge_split(ed, v0, (s-s0)/(l-s0)); ed = next(x for x in nv.link_edges if x.other_vert(nv) is b); v0 = nv; s0 = s; n += 1
     bm.to_mesh(me); bm.free(); return n
+def tapadas(g, T):
+    """triangulos que quedaron sin nada de luz en el horneado: estan pegados a otra pieza y solo ensucian las esquinas"""
+    f = [f'{H}/bake/{x}.npy' for x in ([g, g+'m'] if g.startswith('shell') else [g])]; fuera = np.zeros(len(T), bool)
+    if not g.startswith(('shell', 'furn')) or not all(map(os.path.exists, f)): return fuera
+    k = 9; B = np.array([(i/k, j/k, 1-(i+j)/k) for i in range(1, k) for j in range(1, k-i)]); Q = np.einsum('kc,tcd->tkd', B, T); fuera[:] = True
+    for x in f: a = np.load(x, mmap_mode='r'); h, w = a.shape[:2]; s = a[np.clip((Q[..., 1]*h).astype(int), 0, h-1), np.clip((Q[..., 0]*w).astype(int), 0, w-1)]; fuera &= ((s[..., :3].max(-1) <= 1e-4) & (s[..., 3] > .5)).all(1)
+    return fuera
 for g in FIJO+MUEB:
     if g == MUEB[0]: guarda('modelo')
     if g not in bpy.data.objects: continue
@@ -32,8 +39,10 @@ for g in FIJO+MUEB:
         if k in me.uv_layers: me.uv_layers[k].data.foreach_get('uv', a)
         return a.reshape(-1, 2)
     u0, u1 = uv('uv0'), uv('lm'); mi = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get('material_index', mi); rm = np.empty(len(me.polygons), np.int32); me.attributes['room'].data.foreach_get('value', rm)
-    names = [m.name for m in me.materials]; groups = {}
+    names = [m.name for m in me.materials]; groups = {}; fuera = tapadas(g, u1[L.reshape(-1, 3)])
+    if fuera.any(): print(g, 'triangulos tapados que se quitan', int(fuera.sum()), 'de', n)
     for t in range(n):
+        if fuera[t] and names[mi[P[t]]] in ('porcelanato', 'porc_liso', 'zocalo') and g.startswith('furn'): continue   # solo zocalos: el metal siempre sale negro en el horneado y se queda
         if g == 'calle': groups.setdefault(('afuera', ''), []).append(t); continue
         m = names[mi[P[t]]]
         if m == 'espejo': continue
@@ -88,4 +97,4 @@ json.dump(dict(subs=subs, mats=MATS, cuartos=base['cuartos'], sonda=base['sonda'
 print('subs', len(subs), 'vert', tot[0], 'tris', tot[1], 'col', len(C))
 
 import subprocess
-if os.path.exists(f'{W}/luz/mueb1.webp'): subprocess.run(['python3', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pesos.py')], check=True)  # la pagina necesita la tabla de tamanos
+if os.path.exists(f'{W}/luz/mueb1.webp'): [subprocess.run(['python3', os.path.join(H, q)], check=True) for q in ('ligero.py',)]; subprocess.run(['python3', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pesos.py')], check=True)  # la pagina necesita la tabla de tamanos
