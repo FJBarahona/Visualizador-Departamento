@@ -1,11 +1,13 @@
 # Sube web/ a Vercel: python subir.py <nombre-del-proyecto> [direccion publica para la vista previa del enlace]
+# Sin clave: python subir.py zip recorrido.zip arma el archivo para soltarlo a mano en vercel.com/drop
 # La clave sale de VERCEL_TOKEN; nunca se guarda en el repositorio
-import hashlib, json, os, sys, time, urllib.request, urllib.error
+import hashlib, json, os, sys, time, urllib.request, urllib.error, zipfile
 W = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web'); NOMBRE = sys.argv[1]; URL = sys.argv[2].rstrip('/') if len(sys.argv) > 2 else ''
+EQ = ''
 def api(metodo, ruta, cuerpo=None, **cab):
     h = {'Authorization': 'Bearer '+os.environ.get('VERCEL_TOKEN', 'x'), 'User-Agent': 'subir.py', 'Content-Type': 'application/json', **cab}
     for i in range(4):
-        try: return json.load(urllib.request.urlopen(urllib.request.Request('https://api.vercel.com'+ruta, cuerpo if isinstance(cuerpo, (bytes, type(None))) else json.dumps(cuerpo).encode(), h, method=metodo), timeout=120))
+        try: return json.load(urllib.request.urlopen(urllib.request.Request('https://api.vercel.com'+ruta+(('&' if '?' in ruta else '?')+EQ if EQ else ''), cuerpo if isinstance(cuerpo, (bytes, type(None))) else json.dumps(cuerpo).encode(), h, method=metodo), timeout=120))
         except urllib.error.HTTPError as e:
             t = e.read().decode()[:400]
             if e.code < 500 and e.code != 429 or i == 3: sys.exit(f'{ruta}: {e.code} {t}')
@@ -15,7 +17,14 @@ def api(metodo, ruta, cuerpo=None, **cab):
 def archivos():
     """todo lo que usa la pagina: lo que nombra plano.json mas lo fijo"""
     p = json.load(open(f'{W}/plano.json')); L = {'index.html', 'app.js', 'estilo.css', 'plano.json', 'compartir.jpg', 'modelo.json', 'modelo_m.json', *p['pesos'], *p['pesosM'], *('movil/'+n for n in p['ligeros'])}
+    if 'const MUEBLES = false' in open(f'{W}/app.js').read(): L -= {'modelo_m.json', *p['pesosM'], *('movil/'+n for n in p['pesosM'])}   # muebles ocultos: no se suben
+    falta = [n for n in L if not n.startswith('movil/') and not os.path.exists(f'{W}/{n}')]
+    if falta: sys.exit(f'faltan archivos: {falta}')
     return sorted(n for n in L if os.path.exists(f'{W}/{n}'))
+if NOMBRE == 'zip':
+    with zipfile.ZipFile(sys.argv[2], 'w', zipfile.ZIP_DEFLATED) as z: [z.write(f'{W}/{n}', n) for n in archivos()]
+    sys.exit()
+EQ = api('GET', '/v2/user')['user'].get('defaultTeamId'); EQ = f'teamId={EQ}' if EQ else ''   # las llaves nuevas valen solo dentro del espacio de la cuenta
 F = []
 for n in archivos():
     b = open(f'{W}/{n}', 'rb').read()

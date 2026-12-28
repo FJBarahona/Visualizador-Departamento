@@ -26,7 +26,7 @@ En celular la página usa las texturas reducidas de `web/movil/` (las crea `lige
 
 `hornear.py repaso` recalcula con muchas más muestras los roperos y los rincones oscuros, donde el ruido dejaba manchas. `todo.sh` ya lo incluye.
 
-Para subir la página a Vercel: `VERCEL_TOKEN=... python build/subir.py <proyecto> <dirección>`.
+Para subir la página a Vercel: `VERCEL_TOKEN=... python build/subir.py <proyecto> <dirección>`. Sin clave: `python build/subir.py zip recorrido.zip` y soltar el archivo en vercel.com/drop.
 
 Si cambia la geometría hay que repetir UV y luz. Si solo cambia un color, basta con exportar.
 
