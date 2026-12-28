@@ -1,4 +1,4 @@
-# Etapas: uv | bake <grupo> <px> <spp> [m] | sondas <spp> | fondo <spp> | vista <spp> | oeste <spp>. El grupo 'calle' (vereda, reja, poste) se hornea con su color
+# Etapas: uv | barrio | bake <grupo> <px> <spp> [m] | sondas <spp> | fondo <spp> | vista <spp> | oeste <spp>. El grupo 'calle' (vereda, reja, poste) se hornea con su color
 # La luz se hornea dos veces: departamento vacio (sin sufijo) y amoblado (sufijo m)
 import bpy, bmesh, sys, os, math, json, time
 import numpy as np
@@ -48,18 +48,39 @@ def uv_casco(o, W=2048):
             l[lay].uv = ((px+a)/W, (py+b)/W)
     bm.to_mesh(o.data); bm.free()
 
+def uv_piezas(o):
+    o.data.uv_layers.new(name='lm'); o.data.uv_layers.active = o.data.uv_layers['lm']
+    for q in bpy.context.view_layer.objects: q.select_set(q == o)
+    bpy.context.view_layer.objects.active = o
+    r = np.zeros(len(o.data.polygons), np.int32); o.data.attributes['room'].data.foreach_get('value', r); sel = r != 1 if o.name == 'calle' else r > -9; o.data.polygons.foreach_set('hide', ~sel)
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0, area_weight=0, scale_to_bounds=False)
+    bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale()
+    if (r == 2).any() and o.name == 'calle':   # lo que esta en el parque se ve de lejos: menos textura
+        bpy.ops.object.mode_set(mode='OBJECT'); uv = np.empty(len(o.data.loops)*2, np.float32); o.data.uv_layers['lm'].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); n = np.empty(len(r), np.int32); o.data.polygons.foreach_get('loop_total', n); uv[np.repeat(r == 2, n)] *= .42; o.data.uv_layers['lm'].data.foreach_set('uv', uv.ravel()); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=.001 if o.name == 'calle' else .002, shape_method='AABB'); bpy.ops.object.mode_set(mode='OBJECT'); o.data.polygons.foreach_set('hide', np.zeros(len(sel), bool))
+    if not sel.all():   # cables: todos en un cuadradito de la esquina
+        uv = np.empty(len(o.data.loops)*2, np.float32); o.data.uv_layers['lm'].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)*.994; n = np.empty(len(sel), np.int32); o.data.polygons.foreach_get('loop_total', n); q = np.repeat(~sel, n); i = (np.arange(len(q))-np.repeat(np.cumsum(n)-n, n))[q] % 4; uv[q] = .9955+.0035*np.array([(0, 0), (1, 0), (1, 1), (0, 1)])[i]; o.data.uv_layers['lm'].data.foreach_set('uv', uv.ravel())
+    print(o.name, 'uv', round(time.time()-t0), 's')
+
 if cmd == 'uv':
     bpy.ops.wm.open_mainfile(filepath=f'{H}/escena.blend')
     for g in G+['calle']:
         o = bpy.data.objects[g]
         if g.startswith('shell'): uv_casco(o); continue
-        o.data.uv_layers.new(name='lm'); o.data.uv_layers.active = o.data.uv_layers['lm']
-        for q in bpy.context.view_layer.objects: q.select_set(q == o)
-        bpy.context.view_layer.objects.active = o
-        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT')
-        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0, area_weight=0, scale_to_bounds=False)
-        bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=.002, shape_method='AABB'); bpy.ops.object.mode_set(mode='OBJECT'); print(g, 'uv', round(time.time()-t0), 's')
+        uv_piezas(o)
     bpy.ops.wm.save_as_mainfile(filepath=f'{H}/escena_uv.blend'); sys.exit()
+if cmd == 'uvcalle':
+    bpy.ops.wm.open_mainfile(filepath=f'{H}/escena_uv.blend'); o = bpy.data.objects['calle']; o.data.uv_layers.remove(o.data.uv_layers['lm']); uv_piezas(o); bpy.ops.wm.save_as_mainfile(filepath=f'{H}/escena_uv.blend'); sys.exit()
+if cmd == 'barrio':   # cambia solo lo de afuera (barrio.py) y deja el departamento y su luz como estan; despues: bake calle, vista, oeste, fondo
+    bpy.ops.wm.open_mainfile(filepath=f'{H}/escena_uv.blend')
+    for g in ('barrio', 'fino', 'bulto', 'calle', 'calle_o'):
+        if g in bpy.data.objects: bpy.data.objects.remove(bpy.data.objects[g], do_unlink=True)
+    bpy.data.orphans_purge(do_recursive=True); sys.path.insert(0, H); import barrio; from casco import objs; objs.clear(); barrio.barrio()
+    for g, l in objs.items():
+        with bpy.context.temp_override(active_object=l[0], selected_editable_objects=l, selected_objects=l): bpy.ops.object.join()
+        l[0].name = g; l[0].data.name = g; print(g, 'tris', sum(len(p.vertices)-2 for p in l[0].data.polygons))
+    uv_piezas(bpy.data.objects['calle']); bpy.ops.wm.save_as_mainfile(filepath=f'{H}/escena_uv.blend'); print('BARRIO', round(time.time()-t0), 's'); sys.exit()
 
 bpy.ops.wm.open_mainfile(filepath=f'{H}/escena_uv.blend'); s = bpy.context.scene; c = s.cycles; s.render.engine = 'CYCLES'
 c.max_bounces = 9; c.diffuse_bounces = 8; c.glossy_bounces = 2; c.transparent_max_bounces = 8; c.caustics_reflective = False; c.caustics_refractive = False; c.sample_clamp_indirect = 6
@@ -67,7 +88,7 @@ AMO = cmd == 'bake' and (sys.argv[-1] == 'm' or sys.argv[2] in MOB)
 for g in MOB:
     if g in bpy.data.objects: bpy.data.objects[g].hide_render = not AMO
 def afuera():
-    """cielo despejado y sol alto, sin lo de adentro"""
+    """cielo con nubes y sol alto, sin lo de adentro"""
     sys.path.insert(0, H); from barrio import cielo_vista, C_CALLE, C_OESTE; cielo_vista(s)
     for l in bpy.data.objects:
         if l.type == 'LIGHT' and l.data.type == 'AREA' or l.name in ('nolm', 'nolmM'): l.hide_render = True
@@ -140,7 +161,7 @@ if cmd in ('sondas', 'fondo', 'vista', 'oeste'):
     base = json.load(open(f'{H}/base.json')); cam = bpy.data.cameras.new('p'); cam.type = 'PANO'; cam.panorama_type = 'EQUIRECTANGULAR'; q = bpy.data.objects.new('p', cam); bpy.context.collection.objects.link(q); s.camera = q; q.rotation_euler = (math.pi/2, 0, 0)
     s.render.image_settings.file_format = 'OPEN_EXR'; s.view_settings.view_transform = 'Raw'; c.samples = int(sys.argv[2]); c.use_denoising = True; cam.clip_start = .02
     if cmd != 'sondas':
-        CC, CO = afuera(); c.max_bounces = 4; s.render.resolution_x, s.render.resolution_y = [int(v*float(os.environ.get('ESC', 1))) for v in dict(fondo=(1024, 512), vista=(3840, 1296), oeste=(2700, 1476))[cmd]]
+        CC, CO = afuera(); c.max_bounces = 4; s.render.resolution_x, s.render.resolution_y = [int(v*float(os.environ.get('ESC', 1))) for v in dict(fondo=(1024, 512), vista=(5120, 1728), oeste=(3600, 1968))[cmd]]
         for g in G+['calle']:
             if g in bpy.data.objects: bpy.data.objects[g].hide_render = True
         if cmd != 'fondo':   # los mismos rangos que lee el visor: calle -80 a 80 y -36 a 18 grados; oeste 15 a 165 y -52 a 30
@@ -152,5 +173,7 @@ if cmd in ('sondas', 'fondo', 'vista', 'oeste'):
         s.render.filepath = f'{B}/env_{n}.exr' if p else f'{B}/{cmd}.exr'; bpy.ops.render.render(write_still=True); print('SONDA', n, round(time.time()-t0), 's', flush=True)
     if cmd in ('vista', 'oeste'):   # a que distancia esta cada cosa (inverso), para que la vista se mueva bien al caminar
         m = bpy.data.materials.new('prof'); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links; N.clear(); cd = N.new('ShaderNodeCameraData'); dv = N.new('ShaderNodeMath'); dv.operation = 'DIVIDE'; dv.inputs[0].default_value = 1; L.new(cd.outputs['View Distance'], dv.inputs[1]); em = N.new('ShaderNodeEmission'); L.new(dv.outputs[0], em.inputs[1]); sa = N.new('ShaderNodeOutputMaterial'); L.new(em.outputs[0], sa.inputs[0])
+        for g, v in (('fino', True), ('bulto', False)):     # las hojas y rejas no cuentan; en su lugar, el volumen de cada copa
+            if g in bpy.data.objects: bpy.data.objects[g].hide_render = v
         s.view_layers[0].material_override = m; w = bpy.data.worlds.new('nada'); w.use_nodes = True; w.node_tree.nodes['Background'].inputs[1].default_value = 0; s.world = w; c.samples = 8; c.use_denoising = False; s.render.resolution_x //= 4; s.render.resolution_y //= 4
         s.render.filepath = f'{B}/{cmd}_d.exr'; bpy.ops.render.render(write_still=True); print('PROFUNDIDAD', cmd, round(time.time()-t0), 's', flush=True)

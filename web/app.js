@@ -129,11 +129,15 @@ async function cargar() {
     fragmentShader: `uniform sampler2D t,v,vd,w,wd;uniform vec3 uCam;uniform float uF;varying vec3 d;
       vec2 an(vec3 n){return degrees(vec2(atan(-n.x,n.z),asin(clamp(n.y,-1.,1.))));}
       vec2 uv(vec3 n,vec4 r){vec2 q=an(n);if(r.x>0.&&q.x<0.)q.x+=360.;return (q-r.xy)/r.zw;}
-      vec2 sigue(sampler2D m,vec3 n,vec3 c,vec4 r){vec3 o=uCam-c,p=n;float b=dot(o,n),c2=dot(o,o);for(int i=0;i<6;i++){float k=texture2D(m,clamp(uv(p,r),0.,1.)).r,l=min(900.,4./max(k*k,.004));p=normalize(o+n*(-b+sqrt(max(0.,b*b-c2+l*l))));}return uv(p,r);}
+      // busca que punto de la panoramica se ve en esa direccion; en los bordes (copas, techos) la busqueda salta entre lo cercano y lo lejano: ahi gana lo lejano
+      vec3 hacia(vec3 n,vec3 o,float b,float c2,float l){return normalize(o+n*(-b+sqrt(max(0.,b*b-c2+l*l))));}
+      float lej(sampler2D m,vec3 p,vec4 r){float k=texture2D(m,clamp(uv(p,r),0.,1.)).r;return min(900.,4./max(k*k,.004));}
+      vec2 sigue(sampler2D m,vec3 n,vec3 c,vec4 r){vec3 o=uCam-c;float b=dot(o,n),c2=dot(o,o);vec3 p=hacia(n,o,b,c2,60.);for(int i=0;i<6;i++)p=hacia(n,o,b,c2,lej(m,p,r));
+        float l=lej(m,p,r);vec3 p2=hacia(n,o,b,c2,l);return uv(lej(m,p2,r)>l?p2:p,r);}
       float marco(vec2 q){vec2 e=smoothstep(vec2(0.),vec2(.05,.06),q)*smoothstep(vec2(1.),vec2(.95,.94),q);return e.x*e.y;}
       void main(){vec3 n=normalize(d);vec2 a=vec2(atan(n.z,n.x)*.15915494+.75,asin(n.y)*.31830989+.5);vec3 c=texture2D(t,a).rgb;
       float s=(-.05-uCam.x)/n.x,y=uCam.z+n.z*s;bool lado=n.x<0.&&y<4.45;vec4 r=lado?vec4(15.,-52.,150.,82.):vec4(-80.,-36.,160.,54.);
-      vec2 q=lado?sigue(wd,n,vec3(-.75,4.4,3.1),r):sigue(vd,n,vec3(5.,3.2,6.8),r);vec2 g=clamp(q,0.,1.);vec3 k=lado?texture2D(w,g).rgb:texture2D(v,g).rgb;c=mix(c,k,marco(q));
+      vec2 q=lado?sigue(wd,n,vec3(-.75,4.4,3.1),r):sigue(vd,n,vec3(6.,4.,5.8),r);vec2 g=clamp(q,0.,1.);vec3 k=lado?texture2D(w,g).rgb:texture2D(v,g).rgb;c=mix(c,k,marco(q));
       gl_FragColor=vec4(c*c*vec3(1.06,1.,.92)*${FONDO}.*uF,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` })); uni.cielo.renderOrder = -1; esc.add(uni.cielo);
 
   // tapas del corte para la maqueta

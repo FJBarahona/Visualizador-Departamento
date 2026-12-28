@@ -15,7 +15,8 @@
 - `piso1.py`: todo lo fijo del primer piso (plataforma, escalera, cocina, patio, baño, ventanas, cortinas, puerta).
 - `piso2.py`: todo lo fijo del segundo piso (pasadizo, baños, dormitorios, closets, ventanas, rejas, cortinas, puertas).
 - `muebles.py`: los muebles de ejemplo (grupos `mueb0`, `mueb1`).
-- `barrio.py`: lo que se ve por las ventanas, armado a mano según las fotos y las vistas de la calle. La vereda, la pista, la reja y el poste son 3D de verdad (grupo `calle`); lo lejano se hornea en dos panoramas (`vista`, `oeste`) con su distancia (`vista_d`, `oeste_d`), para que se mueva bien al caminar.
+- `barrio.py`: lo que se ve por las ventanas, armado a mano y medido sobre 12 fotos de diciembre de 2026: la calle con su reja, el terreno, la ciudad, los cerros, el costado oeste y el cielo con nubes. `parque.py`: el parque de los dinosaurios, la avenida y el pabellón. `piezas.py`: las piezas sueltas (casas, árboles, autos, reja, tubos, cables).
+  La vereda, la pista, las rejas del parque, los postes, los cables, los juegos y los dinosaurios cercanos son 3D de verdad (grupo `calle`). Lo lejano (`barrio`, `fino`) se hornea en dos panoramas (`vista`, `oeste`) con su distancia (`vista_d`, `oeste_d`), para que se mueva bien al caminar; las piezas delgadas (`fino`: rejas lejanas, barandas, hojas) no cuentan para la distancia; en su lugar cada copa tiene un volumen liso invisible (`bulto`), así el árbol se mueve entero.
 - `materiales.json`: colores y acabados, compartidos por Blender y la página.
 
 La vista amoblada está lista pero oculta: para mostrarla, poner `MUEBLES = true` al inicio de `web/app.js`.
@@ -27,6 +28,8 @@ En celular la página usa las texturas reducidas de `web/movil/` (las crea `lige
 `hornear.py repaso` recalcula con muchas más muestras los roperos y los rincones oscuros, donde el ruido dejaba manchas. `todo.sh` ya lo incluye.
 
 Para subir la página a Vercel: `VERCEL_TOKEN=... python build/subir.py <proyecto> <dirección>`. Sin clave: `python build/subir.py zip recorrido.zip` y soltar el archivo en vercel.com/drop.
+
+Para cambiar solo lo de afuera, sin tocar la luz del departamento: `hornear.py barrio`, `hornear.py bake calle 2560 48`, `hornear.py vista 32`, `hornear.py oeste 32`, `hornear.py fondo 32`, `limpiar.py calle fondo vista oeste` y `exportar.py`.
 
 Si cambia la geometría hay que repetir UV y luz. Si solo cambia un color, basta con exportar.
 
