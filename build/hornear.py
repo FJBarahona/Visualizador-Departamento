@@ -133,6 +133,25 @@ def tapado(o, W):
         U, D_ = FU(Q[:, 0], -Q[:, 1]); d |= (D_ < -.002) & (D_ > -.247) & (Q[:, 2] < T1) & ~np.logical_or.reduce([(U > a_) & (U < b_) & (Q[:, 2] > c0) & (Q[:, 2] < c1) for a_, b_, c0, c1 in VF]) if o.name == 'shell0' else False   # dentro de la fachada inclinada
         T[Y[q], X[q]] = d
     return T
+def plafones(o, W, a):
+    """el techo dentro de cada plafon recibe la luz del foco: se cambia por la del techo de alrededor, para que no asome un aro blanco"""
+    me = o.data; me.calc_loop_triangles(); uv = me.uv_layers['lm'].data; F = [(q.location.copy(), q.data.size/2) for q in bpy.data.objects if q.type == 'LIGHT' and q.data.type == 'AREA' and q.data.shape == 'DISK']; D = [([], []) for _ in F]
+    for t in me.loop_triangles:
+        if t.normal.z > -.9: continue
+        a_, b, c_ = [np.array(uv[l].uv)*W-.5 for l in t.loops]; d = (b[0]-a_[0])*(c_[1]-a_[1])-(c_[0]-a_[0])*(b[1]-a_[1]); P = [np.array(me.vertices[i].co) for i in t.vertices]
+        if abs(d) < 1e-9: continue
+        for (l, r), (den, ari) in zip(F, D):
+            if not 0 < P[0][2]-l.z < .2: continue
+            x0, y0 = np.floor(np.minimum(np.minimum(a_, b), c_)).astype(int); x1, y1 = np.ceil(np.maximum(np.maximum(a_, b), c_)).astype(int); X, Y = np.meshgrid(np.arange(max(x0, 0), min(x1, W-1)+1), np.arange(max(y0, 0), min(y1, W-1)+1))
+            u = ((X-a_[0])*(c_[1]-a_[1])-(c_[0]-a_[0])*(Y-a_[1]))/d; v = ((b[0]-a_[0])*(Y-a_[1])-(X-a_[0])*(b[1]-a_[1]))/d; q = (u > -.02) & (v > -.02) & (u+v < 1.02); Q = P[0]+u[..., None]*(P[1]-P[0])+v[..., None]*(P[2]-P[0]); e = np.hypot(Q[..., 0]-l.x, Q[..., 1]-l.y)-r
+            den.append((Y[q & (e < .025)], X[q & (e < .025)])); m = q & (e > .035) & (e < .11); ari.append((Y[m], X[m]))
+    n = 0
+    for den, ari in D:
+        if not ari: continue
+        i, j = [tuple(np.concatenate(z) for z in zip(*k)) for k in (den, ari)]
+        if len(i[0]) and len(j[0]): z = a[j]; a[i] = np.append(z[z[:, 3] > .5][:, :3].mean(0), 1); n += 1
+    print('plafones', o.name, n, flush=True)
+if cmd == 'plafones': g = sys.argv[2]; a = np.load(f'{B}/{g}.npy'); plafones(bpy.data.objects[g], a.shape[0], a); np.save(f'{B}/{g}.npy', a); sys.exit()
 if cmd == 'bake':
     g, W, spp = sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); o = bpy.data.objects[g]; im = bpy.data.images.new('lm', W, W, float_buffer=True, alpha=True); im.generated_color = (0, 0, 0, 0)
     for m in o.data.materials: n = m.node_tree.nodes.new('ShaderNodeTexImage'); n.image = im; m.node_tree.nodes.active = n
@@ -145,7 +164,7 @@ if cmd == 'bake':
         b = 0
         for modo, k in (('cielo', 1), ('sol', .5), ('fuera', .25)): luces(modo); c.samples = max(4, int(spp*k)); bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=0, use_clear=True, uv_layer='lm'); im.pixels.foreach_get(a); print(g, modo, round(time.time()-t0), 's', flush=True); b = b+a.reshape(-1, 4)*(1, 1, 1, modo == 'cielo')
         a = b.astype(np.float32).ravel()
-    if g.startswith('shell'): h_ = tapado(o, W); a.reshape(W, W, 4)[h_] = (0, 0, 0, 1); print('tapado', round(h_.mean(), 3))
+    if g.startswith('shell'): h_ = tapado(o, W); a.reshape(W, W, 4)[h_] = (0, 0, 0, 1); plafones(o, W, a.reshape(W, W, 4)); print('tapado', round(h_.mean(), 3))
     np.save(f'{B}/{g}{"m" if AMO and g not in MOB else ""}.npy', a.reshape(W, W, 4)); a = a.reshape(-1, 4); k = a[:, 3] > .5
     print('BAKE', g, round(time.time()-t0), 's cubierto', round(k.mean(), 2), 'p50/99/99.9', np.percentile(a[k, :3].max(1), (50, 99, 99.9)).round(2))
 ROPEROS = [(3.15, 3.92, 3.98, 5.58), (6.38, 2.34, 8.07, 3.12), (9.68, 4.50, 10.52, 5.96)]   # x0 y0 x1 y1, segundo piso
