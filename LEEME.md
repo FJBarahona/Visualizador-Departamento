@@ -63,3 +63,5 @@ La geometría va en `web/modelo.json` y `web/modelo_m.json` (base64) y no en `.b
 ## Recorrido guiado
 
 Mientras dura, la clase `guiado` del body (`body.guiado` en `web/estilo.css`) (ver `txGuia()` en `web/app.js`) deja en pantalla solo el nombre del ambiente y el botón Detener. Al detenerlo vuelven los demás controles.
+
+Las paradas están en `GUION` (`web/app.js`): por ambiente, el punto donde se para y hacia dónde mira, en orden. Dentro de cada cuarto la cámara se mueve y gira a la vez, pasa por todas las ventanas y termina frente al ropero. Al acabar, `avisaFin()` muestra el aviso de que ya se puede caminar libre, que se va solo cuando la persona empieza a moverse.
