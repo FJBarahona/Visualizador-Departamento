@@ -16,8 +16,8 @@ def cose(me):
     for e in list(bm.edges):
         a, b = e.verts; A = np.array(a.co); d = np.array(b.co)-A; l = np.linalg.norm(d)
         if l < .02: continue
-        t = (P-A)@d/l**2; q = (t*l > 2e-3) & (t*l < l-2e-3); q[q] = np.linalg.norm(P[q]-A-t[q][:, None]*d, axis=1) < 2e-4; T = sorted({round(float(v)*l, 4) for v in t[q]}); s0 = 0; v0 = a; ed = e
-        for s in T: ed2, nv = bmesh.utils.edge_split(ed, v0, (s-s0)/(l-s0)); ed = next(x for x in nv.link_edges if x.other_vert(nv) is b); v0 = nv; s0 = s; n += 1
+        t = (P-A)@d/l**2; q = (t*l > 2e-3) & (t*l < l-2e-3); q[q] = np.linalg.norm(P[q]-A-t[q][:, None]*d, axis=1) < 2e-4; T = sorted({round(float(t[j])*l, 4): j for j in np.flatnonzero(q)}.items()); s0 = 0; v0 = a; ed = e
+        for s, j in T: ed2, nv = bmesh.utils.edge_split(ed, v0, (s-s0)/(l-s0)); nv.co = P[j]; ed = next(x for x in nv.link_edges if x.other_vert(nv) is b); v0 = nv; s0 = s; n += 1
     bm.to_mesh(me); bm.free(); return n
 def tapadas(g, T):
     """triangulos que quedaron sin nada de luz en el horneado: estan pegados a otra pieza y solo ensucian las esquinas"""
@@ -26,6 +26,8 @@ def tapadas(g, T):
     k = 9; B = np.array([(i/k, j/k, 1-(i+j)/k) for i in range(1, k) for j in range(1, k-i)]); Q = np.einsum('kc,tcd->tkd', B, T); fuera[:] = True
     for x in f: a = np.load(x, mmap_mode='r'); h, w = a.shape[:2]; s = a[np.clip((Q[..., 1]*h).astype(int), 0, h-1), np.clip((Q[..., 0]*w).astype(int), 0, w-1)]; fuera &= ((s[..., :3].max(-1) <= 1e-4) & (s[..., 3] > .5)).all(1)
     return fuera
+# paredes, techos y pisos comparten la misma cuadricula: asi sus bordes caen exactamente en el mismo punto y no asoma luz en los encuentros
+_c = np.concatenate([np.array([v.co for v in bpy.data.objects[g].data.vertices]) for g in ('shell0', 'shell1')]); _c = np.stack([_c[:, 0], _c[:, 2], -_c[:, 1]], 1); cas0 = _c.min(0); casS = float((_c.max(0)-cas0).max()); print('cuadricula', round(casS/65535*1000, 3), 'mm')
 for g in FIJO+MUEB:
     if g == MUEB[0]: guarda('modelo')
     if g not in bpy.data.objects: continue
@@ -52,7 +54,7 @@ for g in FIJO+MUEB:
         l = L.reshape(-1, 3)[T].ravel(); p = co[vi[l]]; p = np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1); q = no[l]; q = np.stack([q[:, 0], q[:, 2], -q[:, 1]], 1); a = u0[l].copy(); s = MATS[m].get('s', 1)
         a -= np.floor(a.min(0)/s)*s if m not in ('cuadro1', 'cuadro2') else 0
         K = np.concatenate([np.round(p*4000), np.round(q*100), np.round(a*4000), np.round(u1[l]*32768)], 1).astype(np.int64); _, f, inv = np.unique(K, axis=0, return_index=True, return_inverse=True); inv = inv.ravel()
-        p, q, a, b = p[f], q[f], a[f], u1[l][f]; lo = p.min(0); sc = max((p.max(0)-lo).max(), 1e-3); us = max(a.max(), 1e-3)
+        p, q, a, b = p[f], q[f], a[f], u1[l][f]; lo, sc = (cas0, casS) if g.startswith('shell') else (p.min(0), max((p.max(0)-p.min(0)).max(), 1e-3)); us = max(a.max(), 1e-3)
         d = dict(g=g, f=int(g in MUEB), m=m, r=r, n=len(p), k=len(inv), lo=[round(float(v), 5) for v in lo], sc=float(sc), us=float(us))
         pp = np.zeros((len(p), 4), np.uint16); pp[:, :3] = np.round((p-lo)/sc*65535); qq = np.zeros((len(p), 4), np.int8); qq[:, :3] = np.round(q*127)
         d['p'] = put(pp); d['q'] = put(qq); d['a'] = put(np.round(np.clip(a/us, 0, 1)*65535).astype(np.uint16)); d['b'] = put(np.round(np.clip(b, 0, 1)*65535).astype(np.uint16)); d['w'] = 2 if len(p) < 65536 else 4

@@ -59,3 +59,7 @@ Supuestos por confirmar: losa de 20 cm, orientación del sol.
 Este repositorio guarda solo lo que se escribe a mano. `web/modelo.json`, `web/modelo_m.json`, `web/plano.json`, `web/tex/` y `web/luz/` no están: se generan con los pasos de arriba, y sin ellos la página no abre.
 
 La geometría va en `web/modelo.json` y `web/modelo_m.json` (base64) y no en `.bin`, porque los `.bin` no se entregan a quien entra por enlace público.
+
+## Recorrido guiado
+
+Mientras dura, la clase `guiado` del body (`body.guiado` en `web/estilo.css`) (ver `txGuia()` en `web/app.js`) deja en pantalla solo el nombre del ambiente y el botón Detener. Al detenerlo vuelven los demás controles.

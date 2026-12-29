@@ -41,7 +41,7 @@ const bota = i => { URL.revokeObjectURL(i.src); i.src = 'data:image/gif;base64,R
 const binario = s => { const t = atob(s), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a.buffer; };
 
 const lz = $('lienzo'), esc = new T.Scene(), cam = new T.PerspectiveCamera(60, 1, .04, 200);
-let R; const ENVS = {}, GR = {}, uni = {}, espejos = [];
+let R; const ENVS = {}, GR = {}, uni = { abajo: [] }, espejos = [];
 
 function oscuro() { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches; }
 
@@ -118,7 +118,7 @@ async function cargar() {
     const uv = new Uint16Array(B, s.a, s.n * 2), f = new Float32Array(s.n * 2); for (let i = 0; i < f.length; i++) f[i] = uv[i] / 65535 * s.us; g.setAttribute('uv', new T.BufferAttribute(f, 2));
     g.setAttribute('uv1', new T.BufferAttribute(new Uint16Array(B, s.b, s.n * 2), 2, true)); g.setIndex(new T.BufferAttribute(s.w === 2 ? new Uint16Array(B, s.i, s.k) : new Uint32Array(B, s.i, s.k), 1));
     const m = new T.Mesh(g, material(s.m, s.r, s.g)); m.scale.setScalar(s.sc); m.position.fromArray(s.lo); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.name = s.m; g.computeBoundingSphere();
-    if (m.material.transparent) m.renderOrder = s.m === 'vidrio' ? 3 : 2; if (!GR[s.g]) esc.add(GR[s.g] = new T.Group()); GR[s.g].add(m);
+    if (m.material.transparent) m.renderOrder = s.m === 'vidrio' ? 3 : 2; if (!GR[s.g]) esc.add(GR[s.g] = new T.Group()); GR[s.g].add(m); if (s.g === 'furn0' && (s.m === 'calamina' || /cocina|patio|bano/.test(s.r))) uni.abajo.push(m);   // lo de cocina, patio y bano no se ve desde arriba, y de canto dejaba puntitos sobre las paredes
   } };
   arma(0);
   // muebles: se bajan recien cuando alguien los pide, con su propia luz
@@ -222,7 +222,7 @@ function pasoGuia() { if (!guia) return; zoom = 1; if (guia.n >= ORDEN.length) {
 
 // ---------- exposicion: el ojo se acostumbra a la luz de cada ambiente ----------
 let expo = 1.45; const CUARTO = { 'Entrada': 'sala', 'Sala': 'sala', 'Escalera': 'sala', 'Cocina': 'cocina', 'Patio lavandería': 'patio', 'Baño de visita': 'bano1', 'Pasillo': 'hall', 'Dormitorio 1': 'dorm1', 'Baño dormitorio 1': 'bano3', 'Dormitorio 2': 'dorm2', 'Dormitorio 3': 'dorm3', 'Baño del pasillo': 'bano2' };
-const expoDe = () => { const l = LUZ[nivel() && zona() === 'Escalera' ? 'hall' : CUARTO[zona()]]; return l ? max(.9, min(3.4, 1.8 * (EXPO0 / l) ** .75)) : expo; }, EXPO0 = .15;
+const expoDe = () => { const l = LUZ[nivel() && zona() === 'Escalera' ? 'hall' : CUARTO[zona()]]; return l ? max(.9, min(3.4, 1.7 * (EXPO0 / l) ** .75)) : expo; }, EXPO0 = .15;
 
 // ---------- vistas ----------
 function caminar() { maq.on = false; zoom = 1; document.body.classList.remove('maqueta', 'inicio'); $('bCaminar').ariaPressed = true; $('bMaqueta').ariaPressed = false; modo(); lz.focus({ preventScroll: true }); }
@@ -319,7 +319,7 @@ function cuadro(t) {
   if (maq.on) { const y = maq.piso ? 3.1 : 0, ini = document.body.classList.contains('inicio'), sa = abs(sin(maq.a)), ca = abs(cos(maq.a)), tg = Math.tan(19 * PI / 180), D = maq.d * (ini ? as > 1 ? 1.55 : 1.4 : as > 1 ? 1.2 : 1.12) * (2.2 + 1.06 * max((5.2 * sa + 3.7 * ca) / (tg * as), (5.2 * ca + 3.7 * sa) * sin(maq.e) / tg)); cam.fov = 38; const cx = maq.piso ? 5.3 : 4.9, cz = maq.piso ? 3.5 : 3.0; cam.position.set(cx + cos(maq.a) * cos(maq.e) * D, y + sin(maq.e) * D, cz + sin(maq.a) * cos(maq.e) * D); cam.lookAt(cx, y, cz); if (ini) cam.setViewOffset(W, HH, 0, HH * .2, W, HH); else cam.clearViewOffset(); }
   else { cam.clearViewOffset(); cam.fov = min(100, 2 * Math.atan(Math.min(Math.tan(47 * PI / 180), max(Math.tan(33 * PI / 180), .5317 / as)) * zoom * ancho) * 180 / PI);   // bien abierto: en vertical se ven unos 52 grados a lo ancho
     cam.position.set(yo.x, yo.ojo + 1.58, yo.y); cam.lookAt(yo.x + cos(yo.r) * cos(yo.p), yo.ojo + 1.58 + sin(yo.p), yo.y + sin(yo.r) * cos(yo.p)); uni.cielo.position.copy(cam.position); uni.cieloF?.position.copy(cam.position); uCam.value.copy(cam.position); for (const e of espejos) e.visible = abs(e.position.y - cam.position.y) < 1.2 && e.userData.p.some(q => ve(yo.x, yo.y, q[0], q[1], cam.position.y)); }
-  cam.updateProjectionMatrix(); R.render(esc, cam); mapa(); rotulo(); letreros(t); { const a = !!(viaje || guia); if (a !== andando) { andando = a; $('bAmbientes').textContent = a ? 'Detener' : 'Ambientes'; } }
+  for (const m of uni.abajo) m.visible = maq.on || !nivel(); cam.updateProjectionMatrix(); R.render(esc, cam); mapa(); rotulo(); letreros(t); { const a = !!(viaje || guia); if (a !== andando) { andando = a; $('bAmbientes').textContent = a ? 'Detener' : 'Ambientes'; } }
   if (mov && real > 42 && real < 400) { if (++lento > 25 && R.getPixelRatio() > 1) { R.setPixelRatio(max(1, R.getPixelRatio() - .35)); lento = 0; medir(); R.render(esc, cam); } } else if (lento > 0) lento -= .5; }
 function rotulo() { const n = maq.on ? (maq.piso ? 'Segundo piso' : 'Primer piso') : zona(); if (n === nomb) return; nomb = n; const v = V.find(a => a[0] === n), ar = v && plano.areas[v[5]]; $('nombre').textContent = n || 'Dúplex 1'; $('detalle').textContent = maq.on ? 'Toca un ambiente para entrar' : ar ? `${v[5] === n || n.startsWith('Baño') ? '' : v[5] + ', '}${ar.toLocaleString('es-PE')} m² aprox.` : 'Dúplex 1';
   for (const b of $('cuartos').children) { const on = !maq.on && b.textContent === n; b.ariaPressed = on; if (on) { const p = $('cuartos'); p.scrollTo({ left: b.offsetLeft - p.offsetLeft - p.clientWidth / 2 + b.clientWidth / 2, behavior: quieto ? 'auto' : 'smooth' }); } } }
