@@ -212,9 +212,9 @@ function ir(x, y, z, rumbo, fin, mira = -.07) { const a = cerca(yo.x, yo.y, yo.z
   viaje = { p, L, t, s: 0, v: 0, vm: guia ? 1.25 : max(1.5, min(3.2, t / 3.2)), rumbo, fin, mira, x: p.at(-1).x, y: p.at(-1).y, z: b.z }; sucio = 3; }
 let sitio = null; // ultimo ambiente pedido: su nombre se queda mientras no te muevas de ahi
 const irA = i => { sitio = i; zoom = 1; const [, x, y, k, r, , m] = V[i]; ir(x, y, nivelDe(x, y, k), r * PI / 180, null, m); };
-const txGuia = () => { $('bGuia').textContent = guia ? 'Detener' : innerWidth < 560 ? 'Guiado' : 'Recorrido guiado'; };
+const txGuia = () => { document.body.classList.toggle('guiado', !!guia); $('bGuia').textContent = guia ? 'Detener' : innerWidth < 560 ? 'Guiado' : 'Recorrido guiado'; };
 function hoja() { const h = $('hoja'); if (!h.open) { for (const b of $('hLista').querySelectorAll('button')) b.ariaPressed = !maq.on && b.textContent === zona(); h.showModal(); h.scrollTop = 0; } }
-function parar() { viaje = null; uni.marca.visible = false; if (guia) { guia = null; txGuia(); } }
+function parar() { viaje = null; uni.marca.visible = false; if (guia) { guia = null; txGuia(); mapaBase(); } }
 const ORDEN = [0, 1, 3, 4, 5, 2, 6, 11, 7, 8, 9, 10];
 function salta(d) { const i = viaje && sitio !== null ? sitio : V.findIndex(v => v[0] === zona()), n = ORDEN.indexOf(max(0, i)); parar(); irA(ORDEN[(n + d + ORDEN.length) % ORDEN.length]); }
 function guiar() { if (guia) { parar(); return; } if (maq.on) caminar(); guia = { n: 0, t: 0 }; txGuia(); pasoGuia(); }
