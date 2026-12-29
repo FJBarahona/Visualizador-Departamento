@@ -1,6 +1,6 @@
 {
  "muro": {"c": "#ebdac8", "r": 0.95, "cb": "#d6cdc2"},
- "techo": {"c": "#e0e3eb", "r": 0.95, "cb": "#dddad5"},
+ "techo": {"c": "#e5e6ea", "r": 0.95, "cb": "#dddad5"},
  "exterior": {"c": "#e9e0d5", "r": 0.95},
  "cemento": {"c": "#ffffff", "map": "cemento", "s": 2.0, "r": 0.85},
  "blanco": {"c": "#f3f1ec", "r": 0.45, "env": 1},
