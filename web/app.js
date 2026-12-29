@@ -83,8 +83,8 @@ async function cargar() {
   pm.dispose();
 
   // materiales: la luz viene horneada; los pulidos suman reflejo con correccion de paralaje
-  const basico = m => { m.dithering = true; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + BIC).replace('vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );', 'vec4 lightMapTexel = bic( lightMap, vLightMapUv );').replace('lightMapTexel.rgb * lightMapIntensity * RECIPROCAL_PI', 'lightMapTexel.rgb * lightMapTexel.rgb * lightMapIntensity * RECIPROCAL_PI'); }; m.customProgramCacheKey = () => 'b'; return m; };
-  const pulido = (m, r, lm, ocl) => {
+  const basico = (m, tela) => { m.dithering = true; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + BIC).replace('vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );', 'vec4 lightMapTexel = bic( lightMap, vLightMapUv );').replace('lightMapTexel.rgb * lightMapIntensity * RECIPROCAL_PI', tela ? 'telaLuz(lightMapTexel.rgb * lightMapTexel.rgb * lightMapIntensity * RECIPROCAL_PI)' : 'lightMapTexel.rgb * lightMapTexel.rgb * lightMapIntensity * RECIPROCAL_PI'); if (tela) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvec3 telaLuz(vec3 l){return l*.66*pow(max(dot(l,vec3(.3333)),.004),-.42);}'); }; m.customProgramCacheKey = () => 'b' + !!tela; return m; };   // en las cortinas el contraluz de la ventana se suaviza, como en las fotos
+  const pulido = (m, r, lm, ocl, br = 1) => {
     const [x0, y0, x1, y1] = plano.cuartos[r][0], z0 = plano.cuartos[r][1], z1 = plano.cuartos[r][2], p = plano.sonda[r];
     m.envMap = ENVS[r]; m.dithering = true; m.onBeforeCompile = s => {
       Object.assign(s.uniforms, { uA: { value: new T.Vector3(x0, z0, y0) }, uB: { value: new T.Vector3(x1, z1, y1) }, uC: { value: new T.Vector3(p[0], z0 + 1.35, p[1]) }, uO: { value: ocl } });
@@ -92,8 +92,8 @@ async function cargar() {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;uniform vec3 uA,uB,uC;uniform float uO;' + BIC)
         .replace('#include <envmap_physical_pars_fragment>', T.ShaderChunk.envmap_physical_pars_fragment.replace('vec4 envMapColor = textureCubeUV( envMap, envMapRotation * reflectVec, roughness );',
           'vec3 q=clamp(vWP,uA+.01,uB-.01),e=max((uB-q)/reflectVec,(uA-q)/reflectVec);reflectVec=normalize(q+reflectVec*min(min(e.x,e.y),e.z)-uC);vec4 envMapColor=textureCubeUV(envMap,reflectVec,roughness);'))
-        .replace('#include <lights_fragment_maps>', `${lm ? 'vec4 lt=bic(lightMap,vLightMapUv);lt.rgb*=lt.rgb;irradiance+=lt.rgb*lightMapIntensity;float oc=mix(1.,clamp(sqrt(dot(lt.rgb,vec3(.33))*9.),.12,1.),uO);' : 'float oc=1.;'} radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*oc;`);
-    }; m.customProgramCacheKey = () => 'p' + lm; return m; };
+        .replace('#include <lights_fragment_maps>', `${lm ? 'vec4 lt=bic(lightMap,vLightMapUv);lt.rgb*=lt.rgb;irradiance+=lt.rgb*lightMapIntensity;float oc=mix(1.,clamp(sqrt(dot(lt.rgb,vec3(.33))*3.),.12,1.),uO);' : 'float oc=1.;'} radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*oc*${br.toFixed(2)};`);
+    }; m.customProgramCacheKey = () => 'p' + lm + br; return m; };
   const mats = {};
   const material = (n, r, g) => {
     const k = n + r + g; if (mats[k]) return mats[k]; const d = plano.mats[n], c = new T.Color(d.c), lm = !d.nolm, o = { color: c }; if (d.map) o.map = textura(d.map, d.s, true); if (lm) { o.lightMap = luz[g]; o.lightMapIntensity = PI * LM; } if (d.side) o.side = T.DoubleSide; let m;
@@ -107,8 +107,8 @@ async function cargar() {
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <color_fragment>', 'float ub=(length(vec2(vWP.x-.159,vWP.z-4.4363))-.60)/.19917,fb=abs(fract(ub+.5)-.5)*.19917;diffuseColor.rgb*=1.-.13*exp(-fb*fb/.00055);diffuseColor.rgb*=mix(.80,1.06,smoothstep(.55,2.1,vWP.y));'); }; } }
     else if (n === 'persiana') { m = new T.MeshBasicMaterial(o); m.color.multiplyScalar(.95); }
     else if (n === 'cortina') { m = new T.MeshBasicMaterial(o); m.transparent = true; m.opacity = .84; m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vN;').replace('#include <project_vertex>', '#include <project_vertex>\nvN=normal;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vN;').replace('#include <color_fragment>', 'float cf=abs(normalize(vN).z);diffuseColor.rgb*=mix(.40,.98,cf*cf);diffuseColor.a*=mix(1.15,.92,cf);'); }; }
-    else if (d.env) { if (d.n) o.normalMap = textura(d.n, d.s); if (d.rm) o.roughnessMap = textura(d.rm, d.s); m = pulido(new T.MeshStandardMaterial({ ...o, roughness: d.r, metalness: d.m || 0 }), r, 1, d.m ? 0 : 1); }
-    else m = basico(new T.MeshBasicMaterial(o));
+    else if (d.env) { if (d.n) o.normalMap = textura(d.n, d.s); if (d.rm) o.roughnessMap = textura(d.rm, d.s); m = pulido(new T.MeshStandardMaterial({ ...o, roughness: d.r, metalness: d.m || 0 }), r, 1, d.m ? 0 : 1, d.br); }
+    else m = basico(new T.MeshBasicMaterial(o), n.startsWith('cortina'));
     return mats[k] = m; };
 
   const arma = k => { const B = F[k ? 'modelo_m.json' : 'modelo.json']; for (const s of plano.subs) { if (s.f !== k) continue;

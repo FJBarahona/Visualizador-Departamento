@@ -26,6 +26,9 @@ def visible(a, casco=False, ropero=None):
     if ropero is not None: u &= ~(surcos(m, u) & ropero)
     if casco: return u & ~((caja(t, 1) > .5) | (caja(t, 2) > .5) & (m < .8*ref))   # en el casco, lo que toca una zona tapada se rehace entero desde lo visible
     return u & ~((caja(t, 1) > .5) & (m < .62*ref))
+def motas(a, k, r=6):
+    """dentro de muebles negros casi no llega luz y unos pocos rayos dejan puntos blancos: se topan segun lo oscuro que es el sitio"""
+    m = a.max(2); l = np.exp(caja(np.where(k, np.log(np.maximum(m, .02)), 0), r)/np.maximum(caja(k, r), 1)); t = np.clip((.9-l)/.5, 0, 1); f = np.minimum(1, (2.*l+.04)/np.maximum(m, 1e-4)); return a*(1-t*(1-f))[..., None].astype(np.float32)
 def denoise(a):
     h, w = a.shape[:2]; s = bpy.data.scenes.new('d'); im = bpy.data.images.new('i', w, h, float_buffer=True, alpha=True); im.colorspace_settings.name = 'Linear Rec.709'
     im.pixels.foreach_set(np.dstack([a, np.ones((h, w), np.float32)]).astype(np.float32).ravel()); im.update()
@@ -99,11 +102,11 @@ for g in sys.argv[1:]:
             for _ in range(2): e = np.pad(d, 1, 'edge'); d = (e[1:-1, 1:-1]*2+e[:-2, 1:-1]+e[2:, 1:-1]+e[1:-1, :-2]+e[1:-1, 2:])/6
             v = np.round(np.sqrt(np.clip(4*d, 0, 1))*255).astype(np.uint8); Image.fromarray(np.repeat(v[::-1, :, None], 3, 2)).save(f'{OUT}/{g}_d.webp', lossless=True, method=6); print(g, 'cerca', round(1/d.max(), 1), 'm')
         continue
-    a = np.load(f'{B}/{g}.npy'); a[..., :3] *= 1 if g == 'calle' else GAN; q = f'{B}/{g[:6]}_rop.npy'; k = visible(a, g.startswith('shell'), np.load(q) if g.startswith('shell') and os.path.exists(q) else None); a = a[..., :3]*k[..., None]; n = caja(k, 3); a = np.where(k[..., None] | (n < 1)[..., None], a, np.dstack([caja(a[..., c], 3)/np.maximum(n, 1) for c in range(3)])).astype(np.float32); a, _ = fill(a, k | (n > 0), 5); b = denoise(a); assert abs(b.mean()-a.mean()) < .1*a.mean()+.01, (b.mean(), a.mean())
+    a = np.load(f'{B}/{g}.npy'); a[..., :3] *= 1 if g == 'calle' else GAN; q = f'{B}/{g[:6]}_rop.npy'; k = visible(a, g.startswith('shell'), np.load(q) if g.startswith('shell') and os.path.exists(q) else None); a = a[..., :3]*k[..., None]; a = motas(a, k) if g.startswith('furn') else a; n = caja(k, 3); a = np.where(k[..., None] | (n < 1)[..., None], a, np.dstack([caja(a[..., c], 3)/np.maximum(n, 1) for c in range(3)])).astype(np.float32); a, _ = fill(a, k | (n > 0), 5); b = denoise(a); assert abs(b.mean()-a.mean()) < .1*a.mean()+.01, (b.mean(), a.mean())
     if g == 'calle': b, _ = fill(b*k[..., None], k, 12); cod(b, f'{OUT}/calle.webp', 84, 8.0); print(g, 'ok', b[k].mean(0).round(3), os.path.getsize(f'{OUT}/calle.webp')//1024, 'KB'); continue
     b = alisa(alisa(b, k, 8, .15), k, 6, .28) if g.startswith('shell') else alisa(b, k, 4, .08)   # la segunda pasada borra las motas que inventa el filtro de ruido
     if g.startswith('shell'): b = bordes(b, k)
-    else: w = np.clip((.30-b.mean(2))/.18, 0, 1)[..., None]; b = b*(1-w)+alisa(b, k, 8, .6)*w   # en lo oscuro (repisas negras) el ruido se nota mucho mas
+    else: w = np.clip((1.3-b.mean(2))/.6, 0, 1)[..., None]; b = b*(1-w)+alisa(alisa(b, k, 10, 1.), k, 8, .8)*w   # en lo oscuro (repisas negras) el ruido se nota mucho mas
     b = delgadas(b, k)
     b, z = fill(b*k[..., None], k, 6); b *= z[..., None]; cod(b, f'{OUT}/{g}.webp', 0 if g.startswith('shell') else 95); print(g, 'ok', b[k].mean(0).round(3), os.path.getsize(f'{OUT}/{g}.webp')//1024, 'KB')
 if os.path.exists(f'/tmp/den{os.getpid()}.exr'): os.remove(f'/tmp/den{os.getpid()}.exr')
